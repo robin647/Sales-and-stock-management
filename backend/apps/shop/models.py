@@ -73,3 +73,9 @@ class OrderItem(models.Model):
     quantity = models.PositiveIntegerField()
     unit_price = models.DecimalField(max_digits=10, decimal_places=2)
     line_total = models.DecimalField(max_digits=12, decimal_places=2)
+
+
+class OrderItemLot(models.Model):
+    item = models.ForeignKey(OrderItem, on_delete=models.CASCADE, related_name="lot_reservations")
+    allocation = models.ForeignKey("products.OnlineStockAllocation", on_delete=models.PROTECT)
+    quantity = models.PositiveIntegerField()

@@ -20,6 +20,9 @@ class SwingOperator(models.Model):
 
 class SwingLot(models.Model):
     operator = models.ForeignKey(SwingOperator, on_delete=models.PROTECT, related_name="lots")
+    product = models.ForeignKey("products.Product", on_delete=models.PROTECT, null=True, blank=True, related_name="sewing_lots")
+    qc_completed = models.BooleanField(default=False)
+    stock_received = models.PositiveIntegerField(default=0)
     lot_number = models.CharField(max_length=80, blank=True)
     quantity = models.PositiveIntegerField(default=0)
     fabric_specification = models.CharField(max_length=180, blank=True)

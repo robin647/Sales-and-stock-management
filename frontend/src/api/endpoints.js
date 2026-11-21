@@ -166,6 +166,10 @@ export const productApi = {
 };
 
 export const onlineProductApi = {
+  photo: (id) => api.get(`/products/online/${id}/photo/`, { responseType: "blob" }),
+  mainStock: (params) => api.get("/products/online/main-stock/", { params }),
+  allocateStock: (id, data) => api.post(`/products/online/${id}/allocate-stock/`, data),
+  stockMovements: (id) => api.get(`/products/online/${id}/stock-movements/`),
   list: (params) => api.get("/products/online/", { params }),
   listAll: (params = {}) => fetchAllPages("/products/online/", params),
   create: (data) => api.post("/products/online/", data),

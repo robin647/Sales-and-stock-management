@@ -121,7 +121,7 @@ export default function EcommerceAdmin() {
   if (!workspace) content = <p className="ec-loading">{error || "Preparing your ecommerce workspace…"}</p>;
   else if (!allowed) content = <div className="ec-card ec-empty"><h2>Access restricted</h2><p>Your ecommerce role does not include this module.</p><Link to="/admin/ecommerce/dashboard">Back to dashboard</Link></div>;
   else if (module === "dashboard" || module === "reports") content = <Overview key={module} report={module === "reports"} />;
-  else if (module === "products" || module === "categories") content = <><Products readOnly={!workspace.write_access.includes("products")} key={module} online initialTab={module === "categories" ? "categories" : "products"} />{module === "categories" && workspace.modules.brands && <Records key="brands" module="brands" schema={workspace.modules.brands} />}</>;
+  else if (module === "products" || module === "categories") content = <><Products canAllocate={workspace.write_access.includes("inventory")} readOnly={!workspace.write_access.includes("products")} key={module} online initialTab={module === "categories" ? "categories" : "products"} />{module === "categories" && workspace.modules.brands && <Records key="brands" module="brands" schema={workspace.modules.brands} />}</>;
   else if (module === "inventory") content = <StockAdjustments online readOnly={!workspace.write_access.includes("inventory")} />;
   else if (module === "orders") content = <CommerceManagement readOnly={!workspace.write_access.includes("orders")} embedded key="orders" initialTab="orders" />;
   else if (module === "customers") content = <Customers />;

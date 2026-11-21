@@ -52,7 +52,7 @@ Completed stock/payment documents and team history cannot be deleted through the
 
 ## Roles
 
-Only the owner admin can manage ecommerce logins or read the security log. New team accounts use `ecommerce_staff`; they cannot access the existing main-stock, showroom, wholesale or general employee APIs.
+The owner admin manages ecommerce logins and the security log. Team accounts use `ecommerce_staff`. Staff with both Products and Inventory read access can search the Main Stock picker. Moving stock between channels requires write access to both modules. Swing Management remains an admin function.
 
 | Role | Write access |
 | --- | --- |

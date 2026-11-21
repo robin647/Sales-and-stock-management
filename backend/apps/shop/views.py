@@ -52,6 +52,7 @@ class OrderViewSet(viewsets.GenericViewSet):
     def get_queryset(self):
         qs = Order.objects.prefetch_related("items").all()
         if commerce_allowed(self.request.user, "orders"):
+            qs = qs.prefetch_related("items__lot_reservations__allocation__lot")
             if self.request.query_params.get("status"):
                 qs = qs.filter(status=self.request.query_params["status"])
             if self.request.query_params.get("search"):

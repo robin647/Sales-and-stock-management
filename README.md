@@ -6,6 +6,14 @@ Mahadi Zone-1, Mahadi Zone-2, Mahadi Zone-3, Mahadi Zone-4, and Mahir Sherwani.
 - **Admin** manages showrooms, products, and views reports across all showrooms.
 - **Showroom User** logs in and can only see/update their own showroom's daily stock and balance.
 
+## Sewing lots and online stock
+
+1. In **Swing Management**, link a new lot to its Main Stock product code. Record rejects against the lot, then mark QC complete to post the accepted quantity.
+2. In **Online Products & Offers**, use **Add product** and search by lot number or product code. Choose how many units to move from available factory stock. Enter the listing's website price, offer, photo and details, then save it as a draft or publish it.
+3. For an existing listing, open **Edit** and select **Move stock from Main**. This panel shows stock movement history and lets you return unreserved units to the factory. Online orders reserve online units and store any associated lot quantities for staff.
+
+Existing lots and listings keep their balances when the migrations run. For older lots, complete QC only after confirming that the accepted units still need to be posted to Main Stock.
+
 ## Showroom accounts
 
 1. Sign in to the [admin workspace](https://sales-and-stock-management-s7d7.vercel.app/admin/login).

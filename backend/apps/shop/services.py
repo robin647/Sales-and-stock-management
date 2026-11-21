@@ -1,11 +1,12 @@
 from decimal import Decimal, ROUND_HALF_UP
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import F, Q
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
-from apps.products.models import Product
+from apps.products.models import OnlineStockAllocation, Product
 from apps.inventory.models import FactoryStock
-from .models import Coupon, Order, OrderItem, ShopSettings
+from apps.products.stock import consume_lot_stock
+from .models import Coupon, Order, OrderItem, OrderItemLot, ShopSettings
 
 
 def get_settings():
@@ -95,8 +96,12 @@ def place_order(customer, data):
         stock = stocks[product.pk]
         stock.quantity -= quantity
         stock.save(update_fields=["quantity", "updated_at"])
-        OrderItem.objects.create(order=order, product=product, product_name=product.name,
+        item = OrderItem.objects.create(order=order, product=product, product_name=product.name,
             code=product.code, size=product.size, quantity=quantity, unit_price=price, line_total=price * quantity)
+        OrderItemLot.objects.bulk_create([
+            OrderItemLot(item=item, allocation=allocation, quantity=reserved)
+            for allocation, reserved in consume_lot_stock(product.pk, quantity)
+        ])
     if coupon:
         coupon.used_count += 1
         coupon.save(update_fields=["used_count"])
@@ -122,6 +127,10 @@ def update_order(order_id, data, *, customer=None):
             stock = stocks[item.product_id]
             stock.quantity += item.quantity
             stock.save(update_fields=["quantity", "updated_at"])
+        for reservation in OrderItemLot.objects.filter(item__in=items):
+            OnlineStockAllocation.objects.filter(pk=reservation.allocation_id).update(
+                remaining_quantity=F("remaining_quantity") + reservation.quantity
+            )
     for field, value in data.items():
         setattr(order, field, value)
     order.save()

@@ -1,11 +1,11 @@
 import TableActionMenu from "../../components/TableActionMenu.jsx";
 import { useEffect, useMemo, useState } from "react";
-import { swingApi } from "../../api/endpoints";
+import { productApi, swingApi } from "../../api/endpoints";
 import { localDateString } from "../../utils/date";
 
 const today = localDateString();
 const blankOperator = { name: "", nid_number: "" };
-const blankLot = { operator: "", lot_number: "", quantity: "", fabric_specification: "", rate: "", cutting_master_name: "", lot_date: today };
+const blankLot = { operator: "", lot_number: "", quantity: "", fabric_specification: "", rate: "", cutting_master_name: "", lot_date: today, product: "", qc_completed: false };
 const blankPayment = { payment_date: today, amount: "", remarks: "" };
 const blankReject = { lot: "", quantity: "", reject_date: today, remarks: "" };
 const inputClass = "mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 outline-none focus:border-emerald-600";
@@ -62,6 +62,10 @@ export default function SwingManagement() {
   const [editingReject, setEditingReject] = useState(null);
   const [operatorForm, setOperatorForm] = useState(blankOperator);
   const [lotForm, setLotForm] = useState(blankLot);
+  const [lotProducts, setLotProducts] = useState([]);
+  const [lotProductSearch, setLotProductSearch] = useState("");
+  const [lotProductError, setLotProductError] = useState("");
+  const [linkedLotProduct, setLinkedLotProduct] = useState(false);
   const [lotOperatorSearch, setLotOperatorSearch] = useState("");
   const [paymentForm, setPaymentForm] = useState(blankPayment);
   const [rejectForm, setRejectForm] = useState(blankReject);
@@ -185,6 +189,10 @@ export default function SwingManagement() {
 
   function openLotModal(lot = null) {
     setEditingLot(lot?.id || null);
+    setLinkedLotProduct(Boolean(lot?.product));
+    setLotProductSearch("");
+    setLotProductError("");
+    productApi.listAll().then(setLotProducts).catch(error => setLotProductError(errorText(error)));
     const operatorId = selectedOperator || "";
     setLotForm(lot ? {
       operator: operatorId,
@@ -194,6 +202,8 @@ export default function SwingManagement() {
       rate: String(lot.rate),
       cutting_master_name: lot.cutting_master_name,
       lot_date: lot.lot_date,
+      product: lot.product || "",
+      qc_completed: lot.qc_completed,
     } : { ...blankLot, operator: operatorId, lot_date: today });
     setLotOperatorSearch(activeOperators.find((operator) => String(operator.id) === operatorId)?.name || "");
     setModal("lot");
@@ -209,6 +219,7 @@ export default function SwingManagement() {
         operator: Number(lotForm.operator),
         quantity: Number(lotForm.quantity || 0),
         rate: lotForm.rate || "0",
+        product: lotForm.product || null,
       };
       if (editingLot) await swingApi.lots.update(editingLot, payload);
       else await swingApi.lots.create(payload);
@@ -394,7 +405,13 @@ export default function SwingManagement() {
 
     {modal === "operator" && <Modal title={editingOperator ? "Update Operator" : "Add Operator"} onClose={closeModal}><form onSubmit={submitOperator} className="grid gap-4 p-5"><Field label="Operator Name"><input required autoFocus maxLength="180" className={inputClass} value={operatorForm.name} onChange={(event) => setOperatorForm({ ...operatorForm, name: event.target.value })} /></Field><Field label="NID Number (Optional)"><input maxLength="30" className={inputClass} value={operatorForm.nid_number} onChange={(event) => setOperatorForm({ ...operatorForm, nid_number: event.target.value })} /></Field><div className="flex justify-end gap-2"><button type="button" onClick={closeModal} className="rounded-lg border border-gray-200 px-4 py-2 text-sm">Cancel</button><button disabled={status.saving} className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{status.saving ? "Saving…" : "Save Operator"}</button></div></form></Modal>}
 
-    {modal === "lot" && <Modal title={editingLot ? "Update Lot" : "Create Lot"} onClose={closeModal}><form onSubmit={submitLot} className="grid gap-4 p-5 sm:grid-cols-2"><Field label="Swing Operator Name">{editingLot ? <input readOnly className={`${inputClass} bg-gray-50`} value={lotOperatorSearch} /> : <><input required list="swing-lot-operators" autoComplete="off" className={inputClass} placeholder="Search active operators" value={lotOperatorSearch} onChange={(event) => { setLotOperatorSearch(event.target.value); const operator = activeOperators.find((row) => row.name.toLowerCase() === event.target.value.toLowerCase()); setLotForm({ ...lotForm, operator: operator ? String(operator.id) : "" }); }} /><datalist id="swing-lot-operators">{lotOperators.map((operator) => <option key={operator.id} value={operator.name} />)}</datalist></>}</Field><Field label="Lot Number (Optional)"><input maxLength="80" className={inputClass} value={lotForm.lot_number} onChange={(event) => setLotForm({ ...lotForm, lot_number: event.target.value })} /></Field><Field label="Lot Product Quantity (Optional)"><input type="number" min="0" step="1" className={inputClass} value={lotForm.quantity} onChange={(event) => setLotForm({ ...lotForm, quantity: event.target.value })} /></Field><Field label="Lot Rate (Optional)"><input type="number" min="0" step="0.01" className={inputClass} value={lotForm.rate} onChange={(event) => setLotForm({ ...lotForm, rate: event.target.value })} /></Field><Field label="Product Details"><input maxLength="180" className={inputClass} value={lotForm.fabric_specification} onChange={(event) => setLotForm({ ...lotForm, fabric_specification: event.target.value })} /></Field><Field label="Cutting Master Name"><input maxLength="180" className={inputClass} value={lotForm.cutting_master_name} onChange={(event) => setLotForm({ ...lotForm, cutting_master_name: event.target.value })} /></Field><Field label="Lot Creation Date"><input required type="date" className={inputClass} value={lotForm.lot_date} onChange={(event) => setLotForm({ ...lotForm, lot_date: event.target.value })} /></Field><div className="flex justify-end gap-2 sm:col-span-2"><button type="button" onClick={closeModal} className="rounded-lg border border-gray-200 px-4 py-2 text-sm">Cancel</button><button disabled={status.saving || !lotForm.operator} className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{status.saving ? "Saving…" : editingLot ? "Save Lot Changes" : "Create Lot"}</button></div></form></Modal>}
+    {modal === "lot" && <Modal title={editingLot ? "Update Lot" : "Create Lot"} onClose={closeModal}><form onSubmit={submitLot} className="grid gap-4 p-5 sm:grid-cols-2"><Field label="Swing Operator Name">{editingLot ? <input readOnly className={`${inputClass} bg-gray-50`} value={lotOperatorSearch} /> : <><input required list="swing-lot-operators" autoComplete="off" className={inputClass} placeholder="Search active operators" value={lotOperatorSearch} onChange={(event) => { setLotOperatorSearch(event.target.value); const operator = activeOperators.find((row) => row.name.toLowerCase() === event.target.value.toLowerCase()); setLotForm({ ...lotForm, operator: operator ? String(operator.id) : "" }); }} /><datalist id="swing-lot-operators">{lotOperators.map((operator) => <option key={operator.id} value={operator.name} />)}</datalist></>}</Field><Field label="Find main product"><input type="search" className={inputClass} placeholder="Product code, name or size" value={lotProductSearch} onChange={event => setLotProductSearch(event.target.value)} disabled={linkedLotProduct} /></Field>
+      <Field label="Main product"><select required={!editingLot} className={inputClass} value={lotForm.product} disabled={linkedLotProduct} onChange={event => setLotForm({ ...lotForm, product: event.target.value, qc_completed: false })}>
+        <option value="">Select main stock product</option>
+        {lotProducts.filter(product => String(product.id) === String(lotForm.product) || (product.is_active && `${product.code} ${product.name} ${product.size} ${product.color}`.toLowerCase().includes(lotProductSearch.trim().toLowerCase()))).map(product => <option key={product.id} value={product.id}>{product.code} / {product.name} {product.size} {product.color}</option>)}
+      </select>{lotProductError && <span role="alert">{lotProductError}</span>}</Field>
+      <label className="flex items-start gap-2 sm:col-span-2"><input type="checkbox" className="mt-1" checked={lotForm.qc_completed} disabled={!lotForm.product} onChange={event => setLotForm({ ...lotForm, qc_completed: event.target.checked })} /><span>QC completed. Add accepted units to Main Stock.<small className="block text-gray-500">Leave unchecked while QC is pending. For older lots, check this only if their accepted units have not already been entered into stock.</small></span></label>
+      <Field label="Lot number"><input required={!editingLot} maxLength="80" className={inputClass} value={lotForm.lot_number} onChange={(event) => setLotForm({ ...lotForm, lot_number: event.target.value })} /></Field><Field label="Lot quantity"><input required={!editingLot} type="number" min={editingLot ? 0 : 1} step="1" className={inputClass} value={lotForm.quantity} onChange={(event) => setLotForm({ ...lotForm, quantity: event.target.value })} /></Field><Field label="Lot Rate (Optional)"><input type="number" min="0" step="0.01" className={inputClass} value={lotForm.rate} onChange={(event) => setLotForm({ ...lotForm, rate: event.target.value })} /></Field><Field label="Product Details"><input maxLength="180" className={inputClass} value={lotForm.fabric_specification} onChange={(event) => setLotForm({ ...lotForm, fabric_specification: event.target.value })} /></Field><Field label="Cutting Master Name"><input maxLength="180" className={inputClass} value={lotForm.cutting_master_name} onChange={(event) => setLotForm({ ...lotForm, cutting_master_name: event.target.value })} /></Field><Field label="Lot Creation Date"><input required type="date" className={inputClass} value={lotForm.lot_date} onChange={(event) => setLotForm({ ...lotForm, lot_date: event.target.value })} /></Field><div className="flex justify-end gap-2 sm:col-span-2"><button type="button" onClick={closeModal} className="rounded-lg border border-gray-200 px-4 py-2 text-sm">Cancel</button><button disabled={status.saving || !lotForm.operator} className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{status.saving ? "Saving…" : editingLot ? "Save Lot Changes" : "Create Lot"}</button></div></form></Modal>}
 
     {modal === "payment" && <Modal title={editingPayment ? "Update Payment" : "Record Payment"} onClose={closeModal}><form onSubmit={submitPayment} className="grid gap-4 p-5 sm:grid-cols-2"><Field label="Selected Operator"><input readOnly className={`${inputClass} bg-gray-50`} value={currentOperatorName} /></Field><Field label="Payment Date"><input required type="date" className={inputClass} value={paymentForm.payment_date} onChange={(event) => setPaymentForm({ ...paymentForm, payment_date: event.target.value })} /></Field><Field label="Payment Amount"><input required min="0.01" step="0.01" type="number" className={inputClass} value={paymentForm.amount} onChange={(event) => setPaymentForm({ ...paymentForm, amount: event.target.value })} /></Field><Field label="Remarks (Optional)"><input maxLength="240" className={inputClass} value={paymentForm.remarks} onChange={(event) => setPaymentForm({ ...paymentForm, remarks: event.target.value })} /></Field><div className="flex justify-end gap-2 sm:col-span-2"><button type="button" onClick={closeModal} className="rounded-lg border border-gray-200 px-4 py-2 text-sm">Cancel</button><button disabled={status.saving} className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{status.saving ? "Saving…" : "Save Payment"}</button></div></form></Modal>}
 

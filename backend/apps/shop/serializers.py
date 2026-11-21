@@ -1,6 +1,7 @@
 from rest_framework import serializers
 from decimal import Decimal
 from .models import Coupon, Order, OrderItem, ShopSettings
+from apps.ecommerce.permissions import commerce_allowed
 
 
 class ShopSettingsSerializer(serializers.ModelSerializer):
@@ -35,6 +36,15 @@ class OrderItemSerializer(serializers.ModelSerializer):
     class Meta:
         model = OrderItem
         exclude = ["order"]
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if commerce_allowed(self.context["request"].user, "orders"):
+            data["lots"] = [{
+                "number": reservation.allocation.lot.lot_number or f"#{reservation.allocation.lot_id}",
+                "quantity": reservation.quantity,
+            } for reservation in instance.lot_reservations.all()]
+        return data
 
 
 class OrderSerializer(serializers.ModelSerializer):

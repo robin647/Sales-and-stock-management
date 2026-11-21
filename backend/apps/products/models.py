@@ -14,6 +14,7 @@ class ProductCategory(models.Model):
         return self.name
 
 class Product(models.Model):
+    main_source = models.OneToOneField("self", on_delete=models.PROTECT, null=True, blank=True, related_name="online_listing")
     online_brand = models.ForeignKey("ecommerce.Brand", on_delete=models.SET_NULL, null=True, blank=True, related_name="products")
     online_vendor = models.ForeignKey("ecommerce.Vendor", on_delete=models.PROTECT, null=True, blank=True, related_name="products")
     sales_channel = models.CharField(max_length=10, choices=[("main", "Main inventory"), ("online", "Online store")], default="main", db_index=True)
@@ -28,6 +29,8 @@ class Product(models.Model):
     image_url = models.URLField(max_length=1000, blank=True)
     photo_version = models.CharField(max_length=36, blank=True, editable=False)
     description = models.TextField(blank=True)
+    fabric = models.CharField(max_length=180, blank=True)
+    size_guide = models.TextField(blank=True)
     is_featured = models.BooleanField(default=False)
     online_enabled = models.BooleanField(default=True)
     is_active = models.BooleanField(default=True)
@@ -68,3 +71,14 @@ class Product(models.Model):
 class ProductPhoto(models.Model):
     product = models.OneToOneField(Product, on_delete=models.CASCADE, related_name="stored_photo")
     content = models.BinaryField()
+
+
+class OnlineStockAllocation(models.Model):
+    product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="stock_allocations")
+    lot = models.ForeignKey("swing.SwingLot", on_delete=models.PROTECT, null=True, blank=True, related_name="online_allocations")
+    quantity = models.PositiveIntegerField(validators=[MinValueValidator(1)])
+    remaining_quantity = models.PositiveIntegerField(default=0)
+    returned_to_main = models.BooleanField(default=False)
+    request_key = models.UUIDField(null=True, blank=True, unique=True)
+    created_by = models.ForeignKey("accounts.User", on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)

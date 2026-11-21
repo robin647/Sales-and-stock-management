@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from apps.products.models import Product
 
 from .models import SwingLot, SwingOperator, SwingPayment, SwingReject
 from .services import rejected_quantity, validate_lot_capacity, validate_reject_capacity
@@ -21,6 +22,8 @@ class SwingOperatorSerializer(serializers.ModelSerializer):
 
 
 class SwingLotSerializer(serializers.ModelSerializer):
+    product = serializers.PrimaryKeyRelatedField(queryset=Product.objects.filter(sales_channel="main"), required=False, allow_null=True)
+    product_code = serializers.CharField(source="product.code", read_only=True, default="")
     operator_name = serializers.CharField(source="operator.name", read_only=True)
     rejected_quantity = serializers.SerializerMethodField()
     available_quantity = serializers.SerializerMethodField()
@@ -30,9 +33,9 @@ class SwingLotSerializer(serializers.ModelSerializer):
         fields = [
             "id", "operator", "operator_name", "lot_number", "quantity", "fabric_specification",
             "rate", "cutting_master_name", "lot_date", "rejected_quantity", "available_quantity",
-            "is_active", "created_at", "updated_at",
+            "is_active", "created_at", "updated_at", "product", "product_code", "qc_completed", "stock_received",
         ]
-        read_only_fields = ["id", "operator_name", "rejected_quantity", "available_quantity", "is_active", "created_at", "updated_at"]
+        read_only_fields = ["id", "operator_name", "rejected_quantity", "available_quantity", "is_active", "created_at", "updated_at", "stock_received"]
 
     def get_rejected_quantity(self, lot):
         return rejected_quantity(lot)
@@ -47,7 +50,17 @@ class SwingLotSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("A saved lot cannot be reassigned to another operator.")
         return operator
 
+    def validate_product(self, product):
+        if product and not product.is_active and product.pk != getattr(self.instance, "product_id", None):
+            raise serializers.ValidationError("Select an active main inventory product.")
+        return product
+
     def validate(self, attrs):
+        product = attrs.get("product", getattr(self.instance, "product", None))
+        if attrs.get("qc_completed", getattr(self.instance, "qc_completed", False)) and not product:
+            raise serializers.ValidationError({"product": "Select a main inventory product before completing QC."})
+        if self.instance and self.instance.product_id and product != self.instance.product:
+            raise serializers.ValidationError({"product": "The product on a linked lot cannot be changed."})
         quantity = attrs.get("quantity", getattr(self.instance, "quantity", 0))
         if self.instance:
             validate_lot_capacity(self.instance, quantity)

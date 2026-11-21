@@ -8,7 +8,7 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 from rest_framework import permissions, viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from core.permissions import IsStaffUser
@@ -20,7 +20,7 @@ from .serializers import (
     SwingPaymentSerializer,
     SwingRejectSerializer,
 )
-from .services import validate_lot_capacity, validate_reject_capacity
+from .services import sync_lot_stock
 
 
 ZERO = Decimal("0.00")
@@ -349,7 +349,7 @@ class SwingOperatorViewSet(AdminOnlyViewSet):
 
 
 class SwingLotViewSet(AdminOnlyViewSet):
-    queryset = SwingLot.objects.select_related("operator").all()
+    queryset = SwingLot.objects.select_related("operator", "product").all()
     serializer_class = SwingLotSerializer
     filterset_fields = ["operator"]
 
@@ -365,20 +365,25 @@ class SwingLotViewSet(AdminOnlyViewSet):
     def perform_create(self, serializer):
         with transaction.atomic():
             operator = serializer.validated_data["operator"]
-            SwingOperator.objects.select_for_update().get(pk=operator.pk)
-            serializer.save()
+            if not SwingOperator.objects.select_for_update().get(pk=operator.pk).is_active:
+                raise ValidationError({"operator": "Select an active swing operator."})
+            sync_lot_stock(serializer.save())
 
     def perform_update(self, serializer):
         with transaction.atomic():
             lot = SwingLot.objects.select_for_update().get(pk=serializer.instance.pk)
-            validate_lot_capacity(lot, serializer.validated_data.get("quantity", lot.quantity))
-            serializer.save()
+            if not lot.is_active:
+                raise ValidationError({"lot": "This lot is no longer active."})
+            serializer.instance = lot
+            serializer.validate(serializer.validated_data)
+            sync_lot_stock(serializer.save())
 
     def perform_destroy(self, instance):
         with transaction.atomic():
             lot = SwingLot.objects.select_for_update().get(pk=instance.pk)
             lot.is_active = False
             lot.save(update_fields=["is_active", "updated_at"])
+            sync_lot_stock(lot)
 
 
 class SwingPaymentViewSet(AdminOnlyViewSet):
@@ -433,24 +438,37 @@ class SwingRejectViewSet(AdminOnlyViewSet):
     def perform_create(self, serializer):
         lot = serializer.validated_data["lot"]
         with transaction.atomic():
-            locked_lot = SwingLot.objects.select_for_update().get(pk=lot.pk, is_active=True)
-            validate_reject_capacity(locked_lot, serializer.validated_data["quantity"])
+            locked_lot = self.lock_active_lot(lot.pk)
+            serializer.validated_data["lot"] = locked_lot
+            serializer.validate(serializer.validated_data)
             serializer.save()
+            sync_lot_stock(locked_lot)
 
     def perform_update(self, serializer):
         reject = serializer.instance
         lot = serializer.validated_data.get("lot", reject.lot)
         with transaction.atomic():
-            locked_lot = SwingLot.objects.select_for_update().get(pk=lot.pk, is_active=True)
-            validate_reject_capacity(
-                locked_lot,
-                serializer.validated_data.get("quantity", reject.quantity),
-                exclude_id=reject.pk,
-            )
+            locked_lot = self.lock_active_lot(lot.pk)
+            serializer.instance = SwingReject.objects.select_for_update().get(pk=reject.pk)
+            if not serializer.instance.is_active:
+                raise ValidationError({"lot": "This rejection is no longer active."})
+            serializer.instance.lot = locked_lot
+            if "lot" in serializer.validated_data:
+                serializer.validated_data["lot"] = locked_lot
+            serializer.validate(serializer.validated_data)
             serializer.save()
+            sync_lot_stock(locked_lot)
 
     def perform_destroy(self, instance):
         with transaction.atomic():
+            lot = SwingLot.objects.select_for_update().get(pk=instance.lot_id)
             reject = SwingReject.objects.select_for_update().get(pk=instance.pk)
             reject.is_active = False
             reject.save(update_fields=["is_active", "updated_at"])
+            sync_lot_stock(lot)
+
+    def lock_active_lot(self, pk):
+        lot = SwingLot.objects.select_for_update().get(pk=pk)
+        if not lot.is_active:
+            raise ValidationError({"lot": "Rejections require an active lot."})
+        return lot

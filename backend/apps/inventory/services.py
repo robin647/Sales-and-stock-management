@@ -55,6 +55,9 @@ def adjust_stock(*, product, location, showroom=None, new_quantity, reason, crea
     stock = _lock_stock(product, location, showroom)
     previous = stock.quantity
     stock.quantity = new_quantity
+    if product.sales_channel == "online" and location == "factory" and new_quantity < previous:
+        from apps.products.stock import trim_lot_stock
+        trim_lot_stock(product.pk, new_quantity)
     stock.save(update_fields=["quantity", "updated_at"])
     return StockAdjustment.objects.create(
         product=product, location=location, showroom=showroom,
@@ -75,6 +78,9 @@ def correct_stock_adjustment(*, adjustment, new_quantity=None, reason=None, dele
     quantity = stock.quantity + difference - adjustment.difference
     if quantity < 0:
         raise ValidationError({"new_quantity": "This correction would make current stock negative. Review subsequent stock movements first."})
+    if adjustment.product.sales_channel == "online" and adjustment.location == "factory" and quantity < stock.quantity:
+        from apps.products.stock import trim_lot_stock
+        trim_lot_stock(adjustment.product_id, quantity)
     stock.quantity = quantity
     stock.save(update_fields=["quantity", "updated_at"])
     if delete:
