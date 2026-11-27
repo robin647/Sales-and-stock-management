@@ -94,6 +94,11 @@ class Review(Record):
     reply = models.TextField(blank=True)
 
 
+class NewsletterSubscription(models.Model):
+    email = models.EmailField(unique=True)
+    subscribed_at = models.DateTimeField(auto_now_add=True)
+
+
 class SupportTicket(Record):
     customer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
     subject = models.CharField(max_length=180)

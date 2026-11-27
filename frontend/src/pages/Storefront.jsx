@@ -5,24 +5,31 @@ import { useAuth } from "../context/AuthContext.jsx";
 import { useTheme } from "../context/ThemeContext.jsx";
 import "./storefront.css";
 import { useStoreLocale } from "../context/StoreLocaleContext";
-import { StorePreferencesBar, StorePublishedContent, StoreSeo } from "../components/StoreExperience";
+import { StorePolicyLinks, StorePreferencesBar, StorePublishedContent, StoreSeo } from "../components/StoreExperience";
 import "./admin/commerce.css";
 import { compareFeaturedProducts } from "../utils/storefrontSort";
+import StoreProductCard, { productPrice, StoreProductImage } from "../components/StoreProductCard";
+import StoreNewsletter from "../components/StoreNewsletter";
 
 const HERO_IMAGE = "https://images.pexels.com/photos/19168798/pexels-photo-19168798/free-photo-of-groom-in-traditional-clothes.jpeg?auto=compress&w=1400";
 const PRODUCT_IMAGES = [
   "https://images.pexels.com/photos/39210712/pexels-photo-39210712/free-photo-of-elegant-traditional-indian-sherwani-on-display.jpeg?auto=compress&w=800",
   "https://images.pexels.com/photos/21926986/pexels-photo-21926986/free-photo-of-close-up-of-an-embroidered-sherwani-hanging-on-a-branch.jpeg?auto=compress&w=800",
   "https://images.pexels.com/photos/18016521/pexels-photo-18016521/free-photo-of-traditional-clothing-on-hanger.jpeg?auto=compress&w=800",
-  "https://images.pexels.com/photos/2060241/pexels-photo-2060241.jpeg?auto=compress&w=800",
 ];
 
 
-function productPrice(product) {
-  const regular = Number(product.selling_price || 0);
-  const offer = product.discount_price == null ? regular : Number(product.discount_price);
-  return { regular, current: offer >= 0 && offer < regular ? offer : regular };
-}
+const selections = [
+  ["featured", "Featured"],
+  ["trending", "Trending"],
+  ["best", "Best sellers"],
+  ["offers", "Special offers"],
+];
+
+const hasOffer = (product) => {
+  const { regular, current } = productPrice(product);
+  return current < regular;
+};
 
 function readSavedCart() {
   try {
@@ -37,7 +44,6 @@ export default function Storefront() {
   const { formatMoney: money, labels, config } = useStoreLocale();
   const headerRef = useRef(null);
   const searchInputRef = useRef(null);
-  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const { user, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
@@ -52,22 +58,12 @@ export default function Storefront() {
   const [cartOpen, setCartOpen] = useState(false);
   const [orderRequiresCustomer, setOrderRequiresCustomer] = useState(false);
   const [sort, setSort] = useState("featured");
+  const [selection, setSelection] = useState("featured");
+  const [offersOnly, setOffersOnly] = useState(false);
   const [detail, setDetail] = useState(null);
   const [shopSettings, setShopSettings] = useState(null);
   const [favorites, setFavorites] = useState(() => { try { const saved = JSON.parse(localStorage.getItem("mahir-online-favorites-v2") || "[]"); return Array.isArray(saved) ? saved : []; } catch { return []; } });
   const [favoritesOnly, setFavoritesOnly] = useState(false);
-
-  useEffect(() => {
-    if (mobileSearchOpen) searchInputRef.current?.focus({ preventScroll: true });
-  }, [mobileSearchOpen]);
-
-  function toggleSearch() {
-    if (window.matchMedia("(max-width: 680px)").matches) {
-      setMobileSearchOpen(open => !open);
-    } else {
-      searchInputRef.current?.focus();
-    }
-  }
 
   useEffect(() => {
     const header = headerRef.current;
@@ -82,7 +78,7 @@ export default function Storefront() {
   useEffect(() => { shopApi.settings().then(res => setShopSettings(res.data)).catch(() => {}); }, []);
   useEffect(() => { localStorage.setItem("mahir-online-favorites-v2", JSON.stringify(favorites)); }, [favorites]);
   useEffect(() => {
-    const close = event => { if (event.key === "Escape") { setDetail(null); setCartOpen(false); setMobileSearchOpen(false); } };
+    const close = event => { if (event.key === "Escape") { setDetail(null); setCartOpen(false); } };
     document.addEventListener("keydown", close);
     return () => document.removeEventListener("keydown", close);
   }, []);
@@ -115,12 +111,43 @@ export default function Storefront() {
     return () => { active = false; };
   }, [catalogAttempt]);
 
-  const categories = useMemo(() => ["All styles", ...new Set(products.map((item) => item.category_name).filter(Boolean))], [products]);
+  const categories = useMemo(() => {
+    const groups = new Map();
+    for (const product of products) {
+      if (!product.category_name) continue;
+      const group = groups.get(product.category_name) || { name: product.category_name, count: 0, image: "" };
+      group.count++;
+      group.image ||= product.image || "";
+      groups.set(group.name, group);
+    }
+    return [...groups.values()];
+  }, [products]);
+  const ratings = useMemo(() => {
+    const summaries = new Map();
+    for (const review of config.reviews) {
+      const rating = Number(review.rating);
+      if (!review.product || !Number.isFinite(rating) || rating < 1 || rating > 5) continue;
+      const key = String(review.product);
+      const previous = summaries.get(key) || { count: 0, total: 0 };
+      summaries.set(key, { count: previous.count + 1, total: previous.total + rating });
+    }
+    return summaries;
+  }, [config.reviews]);
+  const selectedProducts = useMemo(() => {
+    const available = products.filter(item => item.online_quantity > 0);
+    if (selection === "offers") return available.filter(hasOffer).slice(0, 4);
+    if (selection === "best") return available.filter(item => item.popularity_orders > 0).sort(compareFeaturedProducts).slice(0, 4);
+    if (selection === "trending") return available.filter(item => item.recent_orders > 0)
+      .sort((a, b) => b.recent_orders - a.recent_orders || compareFeaturedProducts(a, b)).slice(0, 4);
+    const featured = available.filter(item => item.is_featured);
+    return (featured.length ? featured : available).sort(compareFeaturedProducts).slice(0, 4);
+  }, [products, selection]);
   const filtered = useMemo(() => products.filter((item) => {
     const matchesCategory = category === "All styles" || item.category_name === category;
-    const matchesSearch = `${item.name} ${item.code} ${item.category_name} ${item.size}`.toLowerCase().includes(query.toLowerCase());
-    return matchesCategory && matchesSearch && (!brand || String(item.online_brand) === brand) && (!favoritesOnly || favorites.includes(item.id));
-  }).sort((a, b) => sort === "price-low" ? productPrice(a).current - productPrice(b).current : sort === "price-high" ? productPrice(b).current - productPrice(a).current : sort === "newest" ? new Date(b.created_at) - new Date(a.created_at) : compareFeaturedProducts(a, b)), [category, products, query, sort, favoritesOnly, favorites, brand]);
+    const matchesSearch = [item.name, item.code, item.category_name, item.size, item.color].join(" ").toLowerCase().includes(query.trim().toLowerCase());
+    return matchesCategory && matchesSearch && (!brand || String(item.online_brand) === brand)
+      && (!favoritesOnly || favorites.includes(item.id)) && (!offersOnly || hasOffer(item));
+  }).sort((a, b) => sort === "price-low" ? productPrice(a).current - productPrice(b).current : sort === "price-high" ? productPrice(b).current - productPrice(a).current : sort === "newest" ? new Date(b.created_at) - new Date(a.created_at) : compareFeaturedProducts(a, b)), [category, products, query, sort, favoritesOnly, favorites, brand, offersOnly]);
   const cartItems = products.filter((product) => cart[product.id]);
   const cartCount = Object.values(cart).reduce((sum, quantity) => sum + quantity, 0);
   const cartTotal = cartItems.reduce((sum, product) => sum + productPrice(product).current * cart[product.id], 0);
@@ -157,52 +184,192 @@ export default function Storefront() {
     navigate(path, { state: { returnToOrder: true } });
   }
 
+  function browse({ category: nextCategory = "All styles", query: nextQuery = "", offers = false } = {}) {
+    setCategory(nextCategory);
+    setQuery(nextQuery);
+    setBrand("");
+    setFavoritesOnly(false);
+    setOffersOnly(offers);
+  }
+
+  function renderProduct(product) {
+    return <StoreProductCard key={product.id} product={product} saved={favorites.includes(product.id)}
+      review={ratings.get(String(product.id))} money={money} onView={setDetail} onSave={toggleFavorite}
+      onAdd={item => { addToCart(item); setCartOpen(true); }} />;
+  }
+
+  const editorialCategories = [
+    { name: "Wedding sherwanis", image: PRODUCT_IMAGES[0], query: "sherwani" },
+    { name: "Panjabi", image: PRODUCT_IMAGES[2], query: "panjabi" },
+    { name: "Occasion wear", image: PRODUCT_IMAGES[1], query: "" },
+  ];
+  const categoryCards = categories.length ? categories.slice(0, 4) : editorialCategories;
+
   return (
-    <div className="storefront"><StoreSeo /><StorePreferencesBar />
-      <div className="store-promo"><span>Cash on Delivery · Delivery charge paid in advance</span><a href="#collection">Shop the collection <span aria-hidden="true">↗</span></a></div>
-      <header ref={headerRef} className="store-header">
-        <Link className="store-brand" to="/" aria-label="Mahir Sherwani home"><span className="brand-mark">M</span><span>MAHIR <i>SHERWANI</i></span></Link>
-        <nav className="store-nav" aria-label="Main navigation"><a href="#collection" onClick={() => { setCategory("All styles"); setQuery(""); }}>Collection</a><a href="#edits">Occasion edits</a><a href="#story">Our story</a><a href="#offers">Discover</a></nav>
-        <div className="store-actions">
-          <div className={`store-search${mobileSearchOpen ? " is-open" : ""}${query ? " has-query" : ""}`}><button className="store-search-toggle" type="button" aria-label={mobileSearchOpen ? "Close search" : "Open product search"} aria-expanded={mobileSearchOpen} aria-controls="store-product-search" onClick={toggleSearch}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">{mobileSearchOpen ? <path d="m6 6 12 12M18 6 6 18" /> : <><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4.5 4.5" /></>}</svg></button><input id="store-product-search" ref={searchInputRef} aria-label="Search products" placeholder="Search styles" value={query} onKeyDown={event => { if (event.key === "Enter" && window.matchMedia("(max-width: 680px)").matches) { event.currentTarget.blur(); setMobileSearchOpen(false); } }} onChange={(event) => { setQuery(event.target.value); document.getElementById("collection")?.scrollIntoView({ behavior: "smooth" }); }} /></div>
-          <button className="store-icon-button theme-toggle" type="button" title={`Switch to ${theme === "dark" ? "light" : "dark"} theme`} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`} onClick={toggleTheme}>{theme === "dark" ? "☼" : "◐"}</button>
-          {user ? <button className="store-account" type="button" onClick={() => { logout(); window.location.reload(); }}>Sign out</button> : <Link className="store-account" to="/login">Login</Link>}
-          {user?.role === "customer" ? <Link className="store-signup" to="/my-orders">My orders</Link> : user?.role === "admin" ? <Link className="store-signup" to="/admin/dashboard">Admin panel</Link> : <Link className="store-signup" to="/signup">Sign up</Link>}
-          <button className="store-icon-button cart-trigger" type="button" aria-label={`Open bag, ${cartCount} items`} onClick={() => setCartOpen(true)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 8h14l1 13H4L5 8Z" /><path d="M9 8V6a3 3 0 0 1 6 0v2" /></svg><b>{cartCount}</b></button>
+    <div className="storefront premium-store">
+      <StoreSeo />
+      <StorePreferencesBar />
+      <header ref={headerRef} className="premium-header">
+        <div className="premium-header-inner">
+          <Link className="store-brand" to="/" aria-label="Mahir Sherwani home">
+            <span className="brand-mark" aria-hidden="true">M</span><span>MAHIR <i>SHERWANI</i></span>
+          </Link>
+          <nav className="premium-nav" aria-label="Main navigation">
+            <a href="#edits">Categories</a>
+            <a href="#collection" onClick={() => browse()}>Collection</a>
+            <a href="#offers">Offers</a>
+            <a href="#story">Our story</a>
+          </nav>
+          <div className="premium-header-actions">
+            <button className="premium-theme" type="button" aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+              onClick={toggleTheme}>{theme === "dark" ? "☼" : "◐"}</button>
+            {user ? <button className="premium-account" type="button" onClick={() => { logout(); window.location.reload(); }}>Sign out</button>
+              : <Link className="premium-account" to="/login">Sign in</Link>}
+            {user?.role === "customer" && <Link className="premium-account" to="/my-orders">My orders</Link>}
+            {user?.role === "admin" && <Link className="premium-account" to="/admin/dashboard">Admin</Link>}
+            <button className="premium-bag" type="button" aria-label={"Open bag, " + cartCount + " items"} onClick={() => setCartOpen(true)}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M5 8h14l1 13H4L5 8Z" /><path d="M9 8V6a3 3 0 0 1 6 0v2" /></svg>
+              <span>{cartCount}</span>
+            </button>
+          </div>
         </div>
+        <form className="premium-search" role="search" onSubmit={event => {
+          event.preventDefault();
+          searchInputRef.current?.blur();
+          document.getElementById("collection")?.scrollIntoView({ block: "start" });
+        }}>
+          <label className="sr-only" htmlFor="store-product-search">Search products</label>
+          <input id="store-product-search" ref={searchInputRef} type="search" placeholder="Search sherwanis, colours, sizes…"
+            value={query} onChange={event => { setQuery(event.target.value); setCategory("All styles"); setOffersOnly(false); }} />
+          <button type="submit">Search</button>
+        </form>
       </header>
 
       <main>
-        <section className="store-hero">
-          <div className="hero-copy"><span className="eyebrow">THE ART OF CELEBRATION</span><h1>A little tradition.<br />A lasting<br /><em>impression.</em></h1><p>From your everyday favourites to your once-in-a-lifetime moments. Discover a wardrobe with a story to tell.</p><div className="hero-links"><a className="primary-link" href="#collection">{labels.collection} <span aria-hidden="true">→</span></a><a className="hero-secondary" href="#edits">Find your occasion ↗</a></div><div className="hero-note"><span>ROOTED IN TRADITION</span><span>Made for your next chapter</span></div></div>
-          <div className="hero-photo"><img className="hero-image" src={HERO_IMAGE} alt="Groom wearing a traditional sherwani" fetchPriority="high" /><div className="hero-photo-caption"><span>THE FESTIVE EDIT</span><strong>Wear the occasion.</strong></div><div className="hero-vertical">MAHIR SHERWANI · EST. 2018</div></div>
-        </section>
-
-        <section className="store-benefits" aria-label="Shopping benefits"><div><span>✳</span><p><strong>Made with care</strong><small>Finishing you can feel</small></p></div><div><span>↗</span><p><strong>Easy ordering</strong><small>Talk to us on WhatsApp</small></p></div><div><span>◇</span><p><strong>Secure delivery</strong><small>Across Bangladesh</small></p></div></section>
-        <section id="edits" className="occasion-section">
-          <div className="collection-heading"><div><span className="eyebrow">EVERY OCCASION, YOUR EXPRESSION</span><h2>Dress for the moment.</h2></div><a className="text-link" href="#collection">View collection ↗</a></div>
-          <div className="occasion-grid">
-            {[{ title: "The wedding edit", subtitle: "For the beginning of forever", image: HERO_IMAGE, search: "sherwani" }, { title: "Everyday elegance", subtitle: "Tradition in your own rhythm", image: PRODUCT_IMAGES[2], search: "panjabi" }, { title: "A reason to celebrate", subtitle: "Find your next favourite", image: PRODUCT_IMAGES[1], search: "" }].map((edit, index) => <a key={edit.title} href="#collection" className="occasion-card" onClick={() => { setCategory("All styles"); setQuery(edit.search); }}><img src={edit.image} alt={edit.title} loading="lazy" /><div className="occasion-copy"><span>0{index + 1} / THE MAHIR EDIT</span><h3>{edit.title}</h3><p>{edit.subtitle}</p></div><span className="occasion-arrow" aria-hidden="true">↗</span></a>)}
+        <section className="premium-hero" aria-labelledby="hero-title">
+          <div className="premium-hero-copy">
+            <p className="premium-kicker">Mahir Sherwani</p>
+            <h1 id="hero-title">Traditional menswear for <em>special occasions.</em></h1>
+            <p>Discover sherwanis and occasion wear for weddings, festivals and celebrations.</p>
+            <div className="premium-hero-actions">
+              <a className="premium-button" href="#collection" onClick={() => browse()}>{labels.collection}</a>
+              <a className="premium-outline" href="#edits">Shop by category</a>
+            </div>
+          </div>
+          <div className="premium-hero-photo">
+            <img src={HERO_IMAGE} alt="Groom wearing a traditional sherwani" fetchPriority="high" />
           </div>
         </section>
-        <section id="offers" className="offer-band"><div><span className="eyebrow">THE OCCASION EDIT</span><h2>Make every entrance count.</h2><p>Discover handpicked looks for celebrations, gatherings and everything in between.</p></div><a href="#collection">Find your look <span aria-hidden="true">↗</span></a><div className="offer-stamp">NEW<br />SEASON</div></section>
 
-        <section id="collection" className="collection-section">
-          <div className="collection-heading"><div><span className="eyebrow">THE MAHIR COLLECTION</span><h2>Pieces to keep close</h2></div><span className="product-count" role="status">{loading ? "Loading collection…" : loadError ? "Collection unavailable" : `${filtered.length} styles`}</span></div>
-          <div className="collection-tools"><div className="category-filters" aria-label="Filter by category">{categories.map((item) => <button key={item} type="button" className={category === item ? "active" : ""} onClick={() => setCategory(item)}>{item}</button>)}</div><div className="store-sort-tools">{config.brands?.length > 0 && <select aria-label="Filter by brand" value={brand} onChange={event => setBrand(event.target.value)}><option value="">All brands</option>{config.brands.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select>}<button type="button" className={favoritesOnly ? "favorite-filter active" : "favorite-filter"} onClick={() => setFavoritesOnly(!favoritesOnly)} aria-pressed={favoritesOnly}>♡ Saved ({favorites.length})</button><select aria-label="Sort products" value={sort} onChange={e => setSort(e.target.value)}><option value="featured">Featured first</option><option value="newest">Newest arrivals</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option></select></div></div>
-          {loading ? <div className="catalog-message" role="status">Curating the collection…</div> : loadError ? <div className="catalog-message" role="alert">{loadError}</div> : filtered.length ? <div className="product-grid">{filtered.map((product, index) => {
-            const price = productPrice(product);
-            const discount = price.regular > price.current ? Math.round((1 - price.current / price.regular) * 100) : 0;
-            return <article className="product-card" key={product.id}><div className="product-image-wrap"><button className="product-view" type="button" aria-label={`View ${product.name}`} onClick={() => setDetail(product)}><img src={product.image || PRODUCT_IMAGES[index % PRODUCT_IMAGES.length]} alt={`${product.name} collection style`} loading="lazy" /></button><button className="product-favorite" type="button" aria-label={`Save ${product.name}`} aria-pressed={favorites.includes(product.id)} onClick={() => toggleFavorite(product.id)}>{favorites.includes(product.id) ? "♥" : "♡"}</button><span className="product-tag">{discount ? `${discount}% OFF` : product.popularity_orders > 0 ? "POPULAR" : Date.now() - Date.parse(product.created_at) >= 0 && Date.now() - Date.parse(product.created_at) <= 30 * 86400000 ? "NEW ARRIVAL" : "MAHIR EDIT"}</span><button type="button" aria-label={`Add ${product.name} to bag`} className="quick-add" disabled={product.online_quantity <= 0} onClick={() => { addToCart(product); setCartOpen(true); }}>+</button></div><div className="product-details"><div className="product-category">{product.category_name || "MAHIR COLLECTION"}{product.size ? <span> · {product.size}</span> : null}</div><h3><button className="product-name-button" onClick={() => setDetail(product)}>{product.name}</button></h3><span className="product-availability">{product.online_quantity > 0 ? "In stock" : "Out of stock"}</span><div className="product-prices"><strong>{money(price.current)}</strong>{price.regular > price.current ? <><del>{money(price.regular)}</del><span>Save {money(price.regular - price.current)}</span></> : null}</div></div></article>;
-          })}</div> : <div className="catalog-message">{products.length ? "No styles match your search." : "New styles are being added to the collection. Check back soon."}</div>}
-          {!loading && loadError && <button className="retry-button" type="button" onClick={() => setCatalogAttempt((attempt) => attempt + 1)}>Try again</button>}
+        <div className="premium-benefits" aria-label="Shopping information">
+          <span>Delivery across Bangladesh</span>
+          <span>Cash on delivery for products</span>
+          <Link to="/support">{labels.support}</Link>
+        </div>
+
+        <section id="edits" className="premium-section" aria-labelledby="category-title">
+          <div className="premium-section-heading">
+            <h2 id="category-title">Shop by category</h2>
+            <a className="premium-text-link" href="#collection" onClick={() => browse()}>View all styles</a>
+          </div>
+          <div className="premium-category-grid">
+            {categoryCards.map(item => <a key={item.name} href="#collection" className="premium-category"
+              onClick={() => browse(item.query == null ? { category: item.name } : { query: item.query })}>
+              <div className="premium-category-image">
+                <StoreProductImage product={{ image: item.image }} decorative />
+              </div>
+              <div><h3>{item.name}</h3>{item.count != null && <span>{item.count} styles</span>}</div>
+            </a>)}
+          </div>
         </section>
-        <section id="story" className="brand-story"><span className="eyebrow">THE MAHIR PHILOSOPHY</span><h2>Some things never<br />go out of <em>tradition.</em></h2><p>The quiet confidence of a beautiful fit. The character in every detail. We bring together timeless style and a personal touch, so you can feel like yourself on the days that matter.</p><a className="text-link" href="https://wa.me/8801781879276" target="_blank" rel="noopener noreferrer">Let us help you find your look ↗</a><span className="story-monogram" aria-hidden="true">M</span></section>
-      <StorePublishedContent /></main>
 
-      <footer className="store-footer"><Link className="store-brand" to="/shop"><span className="brand-mark">M</span><span>MAHIR <i>SHERWANI</i></span></Link><p>Made for the moments that become memories.</p><div><a href="#collection">Collection</a><Link to="/my-orders">Track my orders</Link><Link to="/login">Admin &amp; showroom login</Link><span>© {new Date().getFullYear()} Mahir Sherwani</span></div></footer>
-      {detail && <div className="c-modal-backdrop commerce" onClick={e => { if (e.target === e.currentTarget) setDetail(null); }}><section className="c-modal" role="dialog" aria-modal="true" aria-labelledby="product-detail-title"><div className="c-modal-heading"><h2 id="product-detail-title">{detail.name}</h2><button autoFocus aria-label="Close product details" onClick={() => setDetail(null)}>×</button></div><div className="c-form c-editor-grid"><div className="product-detail-photo"><img src={detail.image || PRODUCT_IMAGES[0]} alt={detail.name} /></div><div><span className="c-badge">{detail.category_name}</span><h2>{detail.name}</h2><p>{detail.size ? `Size: ${detail.size}` : "Standard size"}{detail.code ? ` · ${detail.code}` : ""}</p><h2>{money(productPrice(detail).current)}</h2>{detail.discount_price && <p><del>{money(detail.selling_price)}</del> · Save {money(Number(detail.selling_price) - Number(detail.discount_price))}</p>}{detail.color && <p>Color {detail.color}</p>}{detail.fabric && <p>Fabric {detail.fabric}</p>}<p className="product-description">{detail.description || "Contact us for fabric, fit and sizing details."}</p>{detail.size_guide && <details><summary>Size guide</summary><p style={{ whiteSpace: "pre-wrap" }}>{detail.size_guide}</p></details>}<p>{detail.online_quantity > 0 ? `${detail.online_quantity} available` : "Currently out of stock"}</p><div className="commerce-actions"><button disabled={detail.online_quantity <= 0} className="c-button" onClick={() => { addToCart(detail); setDetail(null); setCartOpen(true); }}>Add to bag</button><button className="c-button secondary" onClick={() => toggleFavorite(detail.id)}>{favorites.includes(detail.id) ? "♥ Saved" : "♡ Save"}</button></div><p className="c-help">Cash on Delivery for products. Delivery charge is paid in advance.</p></div></div></section></div>}
-      {cartOpen && <div className="cart-overlay" role="presentation" onClick={(event) => { if (event.target === event.currentTarget) setCartOpen(false); }}><aside className="cart-panel" aria-label="Shopping bag"><div className="cart-heading"><div><span className="eyebrow">YOUR SELECTION</span><h2>Shopping bag <small>({cartCount})</small></h2></div><button type="button" className="cart-close" aria-label="Close bag" onClick={() => setCartOpen(false)}>×</button></div>{cartItems.length ? <><div className="cart-lines">{cartItems.map((product) => <div className="cart-line" key={product.id}><img src={product.image || PRODUCT_IMAGES[products.indexOf(product) % PRODUCT_IMAGES.length]} alt="" /><div className="cart-line-info"><strong>{product.name}</strong><small>{product.size || product.category_name}</small><div className="quantity-control"><button type="button" aria-label="Decrease quantity" onClick={() => changeQuantity(product.id, -1)}>−</button><span>{cart[product.id]}</span><button type="button" aria-label="Increase quantity" onClick={() => changeQuantity(product.id, 1)}>+</button></div></div><b>{money(productPrice(product).current * cart[product.id])}</b></div>)}</div><div className="cart-summary">{cartSavings > 0 && <p><span>You save</span><strong>{money(cartSavings)}</strong></p>}<p className="cart-total"><span>Estimated total</span><strong>{money(cartTotal)}</strong></p>{orderRequiresCustomer ? <div className="order-auth-prompt"><strong>Sign in to place your order</strong><p>Your bag is saved. Sign in to your customer account or create one to continue.</p><button className="checkout-button" type="button" onClick={() => continueToCustomerAuth("/login")}>Customer login <span aria-hidden="true">→</span></button><button className="signup-order-button" type="button" onClick={() => continueToCustomerAuth("/signup")}>Create customer account</button></div> : <><Link className="checkout-button" to="/checkout">Checkout · Cash on Delivery <span aria-hidden="true">→</span></Link><button className="whatsapp-order-button" type="button" onClick={orderOnWhatsApp}>Ask on WhatsApp <span aria-hidden="true">↗</span></button><small>Pay delivery charge first. Pay product price on delivery.</small></>}</div></> : <div className="empty-cart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 8h14l1 13H4L5 8Z" /><path d="M9 8V6a3 3 0 0 1 6 0v2" /></svg><p>Your bag is waiting for something special.</p><button type="button" onClick={() => { setCartOpen(false); document.getElementById("collection")?.scrollIntoView({ behavior: "smooth" }); }}>Explore the collection</button></div>}</aside></div>}
+        <section id="featured" className="premium-section premium-merchandising" aria-labelledby="featured-title">
+          <div className="premium-section-heading">
+            <h2 id="featured-title">Discover the collection</h2>
+          </div>
+          <div className="premium-selection" role="group" aria-label="Product selections">
+            {selections.map(([key, title]) => <button key={key} type="button" aria-pressed={selection === key}
+              onClick={() => setSelection(key)}>{title}</button>)}
+          </div>
+          {selectedProducts.length > 0 ? <div className="product-grid">{selectedProducts.map(renderProduct)}</div>
+            : <p className="catalog-message" role="status">{loading ? "Loading products…" : loadError ? "The collection is temporarily unavailable." : "There are no products in this selection yet."}</p>}
+        </section>
+
+        <section id="offers" className="premium-promo" aria-labelledby="offers-title">
+          <div>
+            <h2 id="offers-title">Special offers</h2>
+            <p>Explore current savings on selected styles.</p>
+            <a className="premium-button" href="#collection" onClick={() => browse({ offers: true })}>Shop current offers</a>
+          </div>
+          <img src={PRODUCT_IMAGES[1]} alt="" loading="lazy" />
+        </section>
+
+        <section id="collection" className="premium-section premium-catalog" aria-labelledby="catalog-title">
+          <div className="premium-section-heading">
+            <h2 id="catalog-title">{favoritesOnly ? "Saved styles" : offersOnly ? "Special offers" : "Shop the collection"}</h2>
+            <span className="product-count" role="status">{loading ? "Loading collection…" : loadError ? "Collection unavailable" : filtered.length + " styles"}</span>
+          </div>
+          <div className="premium-catalog-tools">
+            <label>Category
+              <select value={category} onChange={event => setCategory(event.target.value)}>
+                <option>All styles</option>
+                {categories.map(item => <option key={item.name}>{item.name}</option>)}
+              </select>
+            </label>
+            {config.brands?.length > 0 && <label>Brand
+              <select value={brand} onChange={event => setBrand(event.target.value)}>
+                <option value="">All brands</option>
+                {config.brands.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </select>
+            </label>}
+            <label>Sort by
+              <select value={sort} onChange={event => setSort(event.target.value)}>
+                <option value="featured">Recommended</option><option value="newest">Newest arrivals</option>
+                <option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option>
+              </select>
+            </label>
+            <button type="button" className="premium-filter" onClick={() => setFavoritesOnly(value => !value)}
+              aria-pressed={favoritesOnly}>♡ Saved ({favorites.length})</button>
+            {(query || category !== "All styles" || brand || favoritesOnly || offersOnly) &&
+              <button type="button" className="premium-filter" onClick={() => browse()}>Clear filters</button>}
+          </div>
+          {query && <p className="premium-query">Results for “{query.trim()}”</p>}
+          {loading ? <div className="catalog-message" role="status">Loading the collection…</div>
+            : loadError ? <div className="catalog-message"><p role="alert">{loadError}</p><button className="premium-filter" type="button" onClick={() => setCatalogAttempt(attempt => attempt + 1)}>Try again</button></div>
+            : filtered.length ? <div className="product-grid">{filtered.map(renderProduct)}</div>
+            : <p className="catalog-message">{products.length ? "No styles match these filters." : "The collection is being updated. Check back soon."}</p>}
+        </section>
+
+        <StorePublishedContent />
+        <section id="story" className="premium-story" aria-labelledby="story-title">
+          <h2 id="story-title">About Mahir Sherwani</h2>
+          <p>Traditional menswear for weddings, festivals and family celebrations. Get in touch for help choosing a style, checking sizing or placing an order.</p>
+          <a className="premium-text-link" href={"https://wa.me/" + (shopSettings?.whatsapp_number || "8801781879276")} target="_blank" rel="noopener noreferrer">Talk to us on WhatsApp</a>
+        </section>
+        <StoreNewsletter />
+      </main>
+
+      <footer className="premium-footer">
+        <div>
+          <Link className="store-brand" to="/shop"><span className="brand-mark" aria-hidden="true">M</span><span>MAHIR <i>SHERWANI</i></span></Link>
+          <p>Traditional menswear for special occasions.</p>
+        </div>
+        <nav aria-label="Shop links">
+          <h2>Shop</h2><a href="#collection" onClick={() => browse()}>Collection</a><a href="#edits">Categories</a><a href="#offers">Special offers</a>
+        </nav>
+        <nav aria-label="Customer links">
+          <h2>Customer account</h2><Link to="/my-orders">Track my orders</Link>
+          {!user && <Link to="/signup">Create an account</Link>}
+        </nav>
+        <StorePolicyLinks />
+        <nav aria-label="Staff links">
+          <h2>Staff portals</h2><Link to="/admin/login">Admin sign in</Link><Link to="/showroom/login">Showroom sign in</Link>
+        </nav>
+        <p className="premium-copyright">© {new Date().getFullYear()} Mahir Sherwani</p>
+      </footer>
+
+      {detail && <div className="c-modal-backdrop commerce" onClick={e => { if (e.target === e.currentTarget) setDetail(null); }}><section className="c-modal" role="dialog" aria-modal="true" aria-labelledby="product-detail-title"><div className="c-modal-heading"><h2 id="product-detail-title">{detail.name}</h2><button autoFocus aria-label="Close product details" onClick={() => setDetail(null)}>×</button></div><div className="c-form c-editor-grid"><div className="product-detail-photo"><StoreProductImage product={detail} /></div><div><span className="c-badge">{detail.category_name}</span><h2>{detail.name}</h2><p>{detail.size ? `Size: ${detail.size}` : "Standard size"}{detail.code ? ` · ${detail.code}` : ""}</p><h2>{money(productPrice(detail).current)}</h2>{detail.discount_price && <p><del>{money(detail.selling_price)}</del> · Save {money(Number(detail.selling_price) - Number(detail.discount_price))}</p>}{detail.color && <p>Color {detail.color}</p>}{detail.fabric && <p>Fabric {detail.fabric}</p>}<p className="product-description">{detail.description || "Contact us for fabric, fit and sizing details."}</p>{detail.size_guide && <details><summary>Size guide</summary><p style={{ whiteSpace: "pre-wrap" }}>{detail.size_guide}</p></details>}<p>{detail.online_quantity > 0 ? `${detail.online_quantity} available` : "Currently out of stock"}</p><div className="commerce-actions"><button disabled={detail.online_quantity <= 0} className="c-button" onClick={() => { addToCart(detail); setDetail(null); setCartOpen(true); }}>Add to bag</button><button className="c-button secondary" onClick={() => toggleFavorite(detail.id)}>{favorites.includes(detail.id) ? "♥ Saved" : "♡ Save"}</button></div><p className="c-help">Cash on Delivery for products. Delivery charge is paid in advance.</p></div></div></section></div>}
+      {cartOpen && <div className="cart-overlay" role="presentation" onClick={(event) => { if (event.target === event.currentTarget) setCartOpen(false); }}><aside className="cart-panel" aria-label="Shopping bag"><div className="cart-heading"><div><span className="eyebrow">YOUR SELECTION</span><h2>Shopping bag <small>({cartCount})</small></h2></div><button type="button" className="cart-close" aria-label="Close bag" onClick={() => setCartOpen(false)}>×</button></div>{cartItems.length ? <><div className="cart-lines">{cartItems.map((product) => <div className="cart-line" key={product.id}><StoreProductImage product={product} decorative /><div className="cart-line-info"><strong>{product.name}</strong><small>{product.size || product.category_name}</small><div className="quantity-control"><button type="button" aria-label="Decrease quantity" onClick={() => changeQuantity(product.id, -1)}>−</button><span>{cart[product.id]}</span><button type="button" aria-label="Increase quantity" onClick={() => changeQuantity(product.id, 1)}>+</button></div></div><b>{money(productPrice(product).current * cart[product.id])}</b></div>)}</div><div className="cart-summary">{cartSavings > 0 && <p><span>You save</span><strong>{money(cartSavings)}</strong></p>}<p className="cart-total"><span>Estimated total</span><strong>{money(cartTotal)}</strong></p>{orderRequiresCustomer ? <div className="order-auth-prompt"><strong>Sign in to place your order</strong><p>Your bag is saved. Sign in to your customer account or create one to continue.</p><button className="checkout-button" type="button" onClick={() => continueToCustomerAuth("/login")}>Customer login <span aria-hidden="true">→</span></button><button className="signup-order-button" type="button" onClick={() => continueToCustomerAuth("/signup")}>Create customer account</button></div> : <><Link className="checkout-button" to="/checkout">Checkout · Cash on Delivery <span aria-hidden="true">→</span></Link><button className="whatsapp-order-button" type="button" onClick={orderOnWhatsApp}>Ask on WhatsApp <span aria-hidden="true">↗</span></button><small>Pay delivery charge first. Pay product price on delivery.</small></>}</div></> : <div className="empty-cart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 8h14l1 13H4L5 8Z" /><path d="M9 8V6a3 3 0 0 1 6 0v2" /></svg><p>Your bag is waiting for something special.</p><button type="button" onClick={() => { setCartOpen(false); document.getElementById("collection")?.scrollIntoView({ behavior: "smooth" }); }}>Explore the collection</button></div>}</aside></div>}
     </div>
   );
 }

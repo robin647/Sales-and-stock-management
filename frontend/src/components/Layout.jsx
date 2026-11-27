@@ -26,7 +26,7 @@ export default function Layout({ children }) {
   }
 
   return (
-    <div className="h-screen flex overflow-hidden bg-gray-50 dark:bg-slate-950">
+    <div className="app-shell flex overflow-hidden">
       {menuOpen && <button aria-label="Close menu" onClick={() => setMenuOpen(false)} className="fixed inset-0 z-30 bg-slate-950/45 md:hidden" />}
       <aside className={`app-sidebar fixed inset-y-0 left-0 z-40 w-[272px] border-r flex flex-col transition-transform duration-200 md:static md:translate-x-0 ${menuOpen ? "translate-x-0" : "-translate-x-full"}`}>
         <div className="app-sidebar-brand px-5 py-5 border-b">
@@ -41,13 +41,13 @@ export default function Layout({ children }) {
             {isAdmin ? "Admin Panel" : user?.showroomName}
           </div>
         </div>
-        <nav className="flex-1 overflow-y-auto p-3 space-y-1">
+        <nav aria-label="Workspace navigation" className="app-navigation flex-1 overflow-y-auto p-3 space-y-1">
           {isAdmin ? (
             <>
               <NavLink onClick={() => setMenuOpen(false)} to="/admin/dashboard" end className={linkClass}>Dashboard</NavLink>
               <NavLink onClick={() => setMenuOpen(false)} to="/admin/showrooms" className={linkClass}>Showrooms</NavLink>
               <div className="px-3 pt-4 pb-1 text-[10px] font-semibold uppercase tracking-widest text-gray-400">Online store</div>
-              <NavLink onClick={() => setMenuOpen(false)} to="/admin/ecommerce/dashboard" className={linkClass}>ECOMMERCE ADMIN ?</NavLink>
+              <NavLink onClick={() => setMenuOpen(false)} to="/admin/ecommerce/dashboard" className={linkClass}>Ecommerce administration</NavLink>
               <NavLink onClick={() => setMenuOpen(false)} to="/admin/online-products" className={linkClass}>Online Products & Offers</NavLink>
               <button type="button" aria-expanded={showManagement} aria-controls="moderator-management-links"
                 className={`${linkClass({ isActive: inManagement })} flex w-full items-center justify-between gap-2 text-left`}
@@ -102,7 +102,7 @@ export default function Layout({ children }) {
           </button>
         </div>
       </aside>
-      <main className="flex h-screen min-h-0 min-w-0 flex-1 flex-col">
+      <main className="flex min-h-0 min-w-0 flex-1 flex-col">
         <header className="app-topbar sticky top-0 z-20 flex items-center justify-between border-b px-4 py-3 backdrop-blur-xl sm:px-6 lg:px-8">
           <div className="flex items-center gap-3">
             <button onClick={() => setMenuOpen(true)} className="rounded-xl border border-gray-200 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 md:hidden dark:text-slate-100">Menu</button>
@@ -131,7 +131,7 @@ export default function Layout({ children }) {
             </button>
           </div>
         </header>
-        <div className="mx-auto w-full max-w-[1600px] min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-auto p-4 sm:p-6 lg:p-8">{children}</div>
+        <div className="app-content mx-auto w-full max-w-[1600px] min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-auto">{children}</div>
         <SiteFooter />
       </main>
     </div>

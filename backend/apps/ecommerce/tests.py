@@ -10,7 +10,26 @@ from apps.inventory.models import FactoryStock, ShowroomStock, StockAdjustment
 from apps.showrooms.models import Showroom
 from apps.shop.models import Order, OrderItem, ShopSettings
 from apps.shop.services import quote_order, place_order
-from .models import Supplier, Purchase, ReturnRequest, Payment, TeamMember, AuditEvent, SupportTicket, ContentPage, Review, Locale
+from .models import Supplier, Purchase, ReturnRequest, Payment, TeamMember, AuditEvent, SupportTicket, ContentPage, Review, Locale, NewsletterSubscription
+
+
+class NewsletterTests(TestCase):
+    def test_anonymous_signup_validates_and_deduplicates_email(self):
+        from django.core.cache import cache
+        cache.clear()
+        self.addCleanup(cache.clear)
+        client = APIClient()
+        url = "/api/ecommerce/newsletter/"
+        invalid = client.post(url, {"email": "invalid"}, format="json")
+        self.assertEqual(invalid.status_code, 400)
+        self.assertEqual(client.post(url, [], format="json").status_code, 400)
+        first = client.post(url, {"email": "Buyer@EXAMPLE.com"}, format="json")
+        duplicate = client.post(url, {"email": "buyer@example.com"}, format="json")
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(duplicate.status_code, 200)
+        self.assertEqual(first.data, duplicate.data)
+        self.assertEqual(list(NewsletterSubscription.objects.values_list("email", flat=True)), ["buyer@example.com"])
+        self.assertEqual(client.get(url).status_code, 405)
 
 
 class EcommerceWorkflowTests(TestCase):

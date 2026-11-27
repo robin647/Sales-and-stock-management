@@ -5,23 +5,24 @@
 :root {
   color-scheme: light;
 
-  --brand: #176b52;
-  --brand-hover: #105440;
-  --brand-light: #e3f2eb;
-  --brand-soft: #f0f7f2;
+  --brand: #215846;
+  --brand-hover: #163f32;
+  --brand-light: #e2efe7;
+  --brand-soft: #f1f7f3;
 
   --accent: #c39a58;
   --accent-light: #f8eedb;
 
-  --page: #f1efe7;
+  --page: #f4f5f1;
   --surface: #ffffff;
-  --surface-soft: #faf9f5;
+  --surface-soft: #f6f7f3;
 
   --text: #202923;
   --text-secondary: #46564b;
   --text-muted: #647168;
 
-  --border: #e7e5dc;
+  --border: #dce3da;
+  --display-font: Georgia, "Times New Roman", "Nirmala UI", serif;
 
   --success: #15803d;
   --danger: #c2413b;
@@ -84,7 +85,7 @@ body {
     sans-serif;
 
   font-size: 14px;
-  line-height: 1.65;
+  line-height: 1.55;
   font-weight: 400;
   letter-spacing: 0;
 
@@ -836,7 +837,7 @@ main > .mx-auto {
 
 main h1 {
   margin-bottom: 0.15rem;
-  color: var(--text) !important;
+  color: var(--text);
   font-size: clamp(1.45rem, 2.5vw, 1.8rem);
   font-weight: 750;
   letter-spacing: -0.025em;
@@ -844,7 +845,7 @@ main h1 {
 }
 
 main h2 {
-  color: var(--text) !important;
+  color: var(--text);
   font-size: clamp(1rem, 1.5vw, 1.15rem);
   font-weight: 700;
   letter-spacing: -0.02em;
@@ -962,14 +963,13 @@ main a:focus-visible {
 }
 
 :root:not(.dark) .app-sidebar {
-  background: #f8f7f1;
-  border-color: #ddd9ce;
-  box-shadow: 8px 0 26px rgba(35, 48, 39, 0.045);
+  background: var(--surface);
+  border-color: var(--border);
 }
 
 :root:not(.dark) .app-sidebar-brand {
-  background: linear-gradient(145deg, #f8f7f1 0%, #eeefe5 100%);
-  border-color: #dedbce;
+  background: var(--surface-soft);
+  border-color: var(--border);
 }
 
 :root:not(.dark) .app-sidebar-brand > div:last-child {
@@ -987,26 +987,25 @@ main a:focus-visible {
 }
 
 :root:not(.dark) .app-sidebar nav a[aria-current="page"] {
-  background: #176b52;
-  color: #fff;
-  box-shadow: 0 5px 14px rgba(23, 107, 82, 0.18);
+  background: var(--brand-light);
+  color: var(--brand-hover);
+  box-shadow: inset 3px 0 var(--brand);
 }
 
 :root:not(.dark) .app-sidebar-footer {
-  background: #eeece3;
-  border-color: #dedbce;
+  background: var(--surface);
+  border-color: var(--border);
 }
 
 :root:not(.dark) .app-sidebar-footer > div {
-  background: #f8f7f1;
-  border: 1px solid #e2dfd4;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
 }
 
 :root:not(.dark) .app-topbar {
   color: #28392e;
-  background: rgba(248, 247, 241, 0.96);
-  border-color: #dedbce;
-  box-shadow: 0 3px 14px rgba(35, 48, 39, 0.035);
+  background: var(--surface);
+  border-color: var(--border);
 }
 
 :root:not(.dark) .app-topbar button {
@@ -1025,6 +1024,24 @@ main a:focus-visible {
   border-color: #d8d5ca;
   font-weight: 500;
   letter-spacing: 0.01em;
+}
+
+.app-shell {
+  height: 100vh;
+  height: 100dvh;
+  background: var(--page);
+}
+
+.app-content {
+  padding: clamp(1rem, 3vw, 2.5rem);
+}
+
+.app-content > :first-child {
+  min-width: 0;
+}
+
+.app-navigation > :is(a, button) {
+  min-height: 38px;
 }
 
 .dark .app-sidebar {
@@ -1073,6 +1090,40 @@ main a:focus-visible {
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
+}
+
+.dashboard-heading {
+  min-height: 132px;
+  padding: clamp(1rem, 3vw, 2rem);
+  border: 1px solid #3d6453;
+  border-radius: 18px;
+  background: linear-gradient(115deg, #173b30, #285746);
+  color: #f3f5ef;
+  box-shadow: var(--shadow-md);
+}
+
+.dashboard-heading h1 {
+  color: inherit;
+  font: 400 clamp(1.7rem, 3.5vw, 2.65rem)/1.12 var(--display-font);
+  letter-spacing: -.025em;
+}
+
+.dashboard-heading .dashboard-eyebrow {
+  color: #e2c998;
+}
+
+.dashboard-intro {
+  margin-top: .45rem;
+  color: #d6e5db;
+  font-size: .875rem;
+}
+
+@media (max-width: 640px) {
+  .dashboard-heading,
+  .dashboard-section-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
 }
 
 .dashboard-eyebrow {
@@ -1257,10 +1308,9 @@ main a:focus-visible {
   box-shadow: 0 2px 7px rgba(30, 50, 39, 0.11);
 }
 
-:root:not(.dark) .login-form-title {
-  color: #25382c !important;
-  font-size: 1.1rem;
-  font-weight: 700;
+.login-form-title {
+  color: var(--text);
+  font: 400 clamp(1.6rem, 4vw, 2rem)/1.2 var(--display-font);
 }
 
 :root:not(.dark) .login-label {

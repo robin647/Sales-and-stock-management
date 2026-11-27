@@ -45,13 +45,14 @@ class ProductSerializer(serializers.ModelSerializer):
     allocated_online_quantity = serializers.IntegerField(read_only=True)
     size_guide = serializers.CharField(required=False, allow_blank=True, max_length=5000)
     popularity_orders = serializers.IntegerField(read_only=True)
+    recent_orders = serializers.IntegerField(read_only=True)
 
     class Meta:
         model = Product
         fields = [
             "id", "sales_channel", "source_product", "online_brand", "online_vendor", "name", "code", "category", "category_name", "size", "color",
             "selling_price", "discount_price", "discount_percentage", "image", "image_url", "remove_image",
-            "description", "is_featured", "online_enabled", "factory_quantity", "popularity_orders", "is_active", "initial_stock", "created_at",
+            "description", "is_featured", "online_enabled", "factory_quantity", "popularity_orders", "recent_orders", "is_active", "initial_stock", "created_at",
             "allocate_from_main", "source_lot", "showroom_quantity", "allocated_online_quantity", "fabric", "size_guide",
         ]
         read_only_fields = ["id", "created_at", "sales_channel"]

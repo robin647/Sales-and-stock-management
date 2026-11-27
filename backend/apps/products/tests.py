@@ -162,6 +162,20 @@ class ProductPopularityTests(TestCase):
         self.assertEqual([p["id"] for p in rows], [self.old.pk, self.new.pk])
         self.assertEqual([p["popularity_orders"] for p in rows], [1, 0])
 
+    def test_trending_count_only_includes_recent_counted_orders(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from apps.shop.models import Order
+
+        old_order = self.order(self.old, "delivered")
+        Order.objects.filter(pk=old_order.pk).update(created_at=timezone.now() - timedelta(days=31))
+        self.order(self.old, "pending")
+        self.order(self.new, "confirmed")
+        rows = {row["id"]: row for row in self.catalog()["results"]}
+        self.assertEqual(rows[self.old.pk]["popularity_orders"], 1)
+        self.assertEqual(rows[self.old.pk]["recent_orders"], 0)
+        self.assertEqual(rows[self.new.pk]["recent_orders"], 1)
+
     def test_equal_popularity_prioritises_new_arrival_over_manual_feature_flag(self):
         self.order(self.old)
         self.order(self.new)

@@ -207,6 +207,28 @@ class ContactThrottle(UserRateThrottle):
     rate = "10/hour"
 
 
+class NewsletterThrottle(UserRateThrottle):
+    scope = "commerce_newsletter"
+    rate = "10/hour"
+
+
+class NewsletterSerializer(serializers.Serializer):
+    email = serializers.EmailField(max_length=254)
+
+
+class NewsletterView(APIView):
+    authentication_classes = []
+    permission_classes = [permissions.AllowAny]
+    throttle_classes = [NewsletterThrottle]
+
+    def post(self, request):
+        serializer = NewsletterSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        email = serializer.validated_data["email"]
+        records.NewsletterSubscription.objects.get_or_create(email=email.lower())
+        return Response({"message": "You're subscribed."})
+
+
 class CustomerHelpView(APIView):
     permission_classes = [permissions.IsAuthenticated]
     throttle_classes = [ContactThrottle]

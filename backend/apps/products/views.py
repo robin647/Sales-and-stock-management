@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from rest_framework import permissions, serializers, viewsets
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.decorators import action
@@ -6,6 +8,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import Count, IntegerField, OuterRef, Q, Subquery, Sum, Value
 from django.db.models.functions import Coalesce
 from django.http import HttpResponse, Http404, HttpResponseNotModified
+from django.utils import timezone
 
 from .models import OnlineStockAllocation, Product, ProductCategory
 from .serializers import ProductCategorySerializer, ProductSerializer
@@ -72,11 +75,14 @@ class ProductViewSet(viewsets.ModelViewSet):
         if not commerce_allowed(self.request.user, "products"):
             qs = qs.filter(is_active=True)
         if self.request.query_params.get("storefront") == "true":
-            qs = qs.filter(is_active=True, online_enabled=True).filter(Q(online_vendor__isnull=True) | Q(online_vendor__status="active")).annotate(popularity_orders=Count(
-                "online_order_items__order",
-                filter=Q(online_order_items__order__status__in=["confirmed", "shipped", "delivered"]),
-                distinct=True,
-            ))
+            counted_orders = Q(online_order_items__order__status__in=["confirmed", "shipped", "delivered"])
+            recent_orders = counted_orders & Q(online_order_items__order__created_at__gte=timezone.now() - timedelta(days=30))
+            qs = qs.filter(is_active=True, online_enabled=True).filter(
+                Q(online_vendor__isnull=True) | Q(online_vendor__status="active")
+            ).annotate(
+                popularity_orders=Count("online_order_items__order", filter=counted_orders, distinct=True),
+                recent_orders=Count("online_order_items__order", filter=recent_orders, distinct=True),
+            )
             return qs.order_by("-popularity_orders", "-created_at", "-pk")
         if channel == "online" and not commerce_allowed(self.request.user, "products"):
             qs = qs.filter(online_enabled=True).filter(Q(online_vendor__isnull=True) | Q(online_vendor__status="active"))

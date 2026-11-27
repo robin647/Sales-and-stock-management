@@ -1,10 +1,10 @@
 .workspace {
   --surface: #fff;
-  --canvas: #f5f3ee;
+  --canvas: #f4f5f1;
   --text: #242522;
   --muted: #62655e;
-  --line: #deded6;
-  --accent: #245849;
+  --line: #dce3da;
+  --accent: #215846;
   --accent-ink: #fff;
   --selected: #e9f0e8;
   --danger: #a02f2f;
@@ -12,7 +12,7 @@
   background: var(--canvas);
   color: var(--text);
   color-scheme: light;
-  font-family: system-ui, sans-serif;
+  font-family: inherit;
 }
 
 .workspace[data-theme="dark"] {
@@ -35,7 +35,7 @@
   background: transparent;
 }
 
-.workspace h1 { font-size: clamp(1.75rem, 4vw, 2.45rem); line-height: 1.12; font-weight: 680; letter-spacing: -.035em; }
+.workspace h1 { font: 400 clamp(1.85rem, 4vw, 2.65rem)/1.12 var(--display-font); letter-spacing: -.035em; }
 .workspace h2 { font-size: 1.15rem; font-weight: 680; }
 .workspace h3 { font-size: .95rem; font-weight: 680; }
 .workspace small { display: block; color: var(--muted); }
@@ -88,7 +88,7 @@
 .content { display: grid; gap: 1rem; padding: clamp(1rem, 4vw, 2.5rem); max-width: 1440px; margin: 0 auto; }
 .heading, .actions, .pager { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; }
 .heading { justify-content: space-between; gap: .85rem; }
-.panel { display: grid; gap: .9rem; padding: clamp(.85rem, 3vw, 1.35rem); min-width: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.panel { display: grid; gap: 1rem; padding: clamp(1rem, 3vw, 1.5rem); min-width: 0; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-sm); }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(144px, 1fr)); gap: .75rem; }
 .stats span, .facts dt { color: var(--muted); font-size: .83rem; }
 .stats strong { font-size: 1.75rem; line-height: 1; }
@@ -106,10 +106,10 @@
 .orderAddress { min-width: 13rem; overflow-wrap: anywhere; }
 .orderAmount { white-space: nowrap; }
 @media (max-width: 860px) { .orderIntake { grid-template-columns: minmax(0, 1fr); } }
-.tableWrap { overflow-x: auto; }
+.tableWrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
 .workspace table { width: 100%; border-collapse: collapse; font-size: .875rem; text-align: left; }
 .workspace th, .workspace td { padding: .72rem; border-bottom: 1px solid var(--line); vertical-align: middle; }
-.workspace th { color: var(--muted); font-size: .76rem; white-space: nowrap; }
+.workspace th { color: var(--muted); background: var(--canvas); font-size: .76rem; white-space: nowrap; }
 .workspace td small { margin-top: .15rem; }
 .orderIdentity {
   position: sticky;

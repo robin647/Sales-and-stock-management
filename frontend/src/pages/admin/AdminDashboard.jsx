@@ -74,9 +74,9 @@ export default function AdminDashboard() {
         <div>
           <p className="dashboard-eyebrow">Business overview</p>
           <h1>Admin Dashboard</h1>
-          <p className="mt-1 text-sm text-gray-600">All-time business totals, with a monthly showroom view for {selectedMonth}.</p>
+          <p className="dashboard-intro">All-time business totals, with a monthly showroom view for {selectedMonth}.</p>
         </div>
-        <label className="flex items-center gap-2 text-sm font-medium text-gray-600">
+        <label className="flex items-center gap-2 text-sm font-medium">
           Month
           <input
             aria-label="Dashboard month"

@@ -332,6 +332,7 @@ export const ecommerceApi = {
   preferences: () => api.get("/ecommerce/preferences/"),
   savePreferences: data => api.patch("/ecommerce/preferences/", data),
   public: path => api.get("/ecommerce/public/", { params: { path } }),
+  subscribeToNewsletter: email => api.post("/ecommerce/newsletter/", { email }),
   help: () => api.get("/ecommerce/help/"),
   submitHelp: data => api.post("/ecommerce/help/", data),
 };
