@@ -26,7 +26,7 @@ export default function Layout({ children }) {
   }
 
   return (
-    <div className="app-shell flex overflow-hidden">
+    <div className={`app-shell flex overflow-hidden${isAdmin ? " admin-shell" : ""}`}>
       {menuOpen && <button aria-label="Close menu" onClick={() => setMenuOpen(false)} className="fixed inset-0 z-30 bg-slate-950/45 md:hidden" />}
       <aside className={`app-sidebar fixed inset-y-0 left-0 z-40 w-[272px] border-r flex flex-col transition-transform duration-200 md:static md:translate-x-0 ${menuOpen ? "translate-x-0" : "-translate-x-full"}`}>
         <div className="app-sidebar-brand px-5 py-5 border-b">

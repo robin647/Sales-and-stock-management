@@ -1,0 +1,160 @@
+.admin-shell,
+.ec-app {
+  --admin-navy: #162438;
+  --admin-navy-deep: #111d2e;
+  --admin-nav-active: #243d50;
+  --admin-nav-text: #c5d3e2;
+  --admin-nav-muted: #a9bed1;
+  --admin-nav-accent: #69ddcd;
+  --admin-nav-border: #34475f;
+  --admin-header: #1d3148;
+  --brand: #0f766e;
+  --brand-hover: #115e59;
+  --brand-light: #cceee8;
+  --brand-soft: #edf8f5;
+  --page: #edf2f7;
+  --surface: #fff;
+  --surface-soft: #f3f6fa;
+  --text: #172437;
+  --text-secondary: #394b61;
+  --text-muted: #50647a;
+  --border: #d5dfeb;
+  --accent: #0f766e;
+  --admin-link: #115e59;
+  --admin-panel: var(--surface);
+  --admin-panel-text: var(--text);
+}
+
+.dark :is(.admin-shell, .ec-app) {
+  --brand-light: #234947;
+  --brand-soft: #1b3439;
+  --page: #101a29;
+  --surface: #18263a;
+  --surface-soft: #21324a;
+  --text: #eef4fb;
+  --text-secondary: #d0dceb;
+  --text-muted: #a9bbd0;
+  --border: #354961;
+  --accent: #69ddcd;
+  --admin-link: #8ce5d9;
+}
+
+:is(.app-shell.admin-shell .app-sidebar, .ec-app .ec-sidebar) {
+  background: var(--admin-navy);
+  color: var(--admin-nav-text);
+  border-color: var(--admin-nav-border);
+}
+
+.admin-shell .app-sidebar :is(.app-sidebar-brand, .app-sidebar-footer) {
+  background: var(--admin-navy-deep);
+  border-color: var(--admin-nav-border);
+}
+
+.admin-shell .app-sidebar .app-sidebar-brand > div:last-child,
+.admin-shell .app-sidebar :is(.text-gray-400, .text-gray-500),
+.ec-app .ec-nav-group > span {
+  color: var(--admin-nav-muted) !important;
+}
+
+.admin-shell .app-sidebar .sidebar-logo-name,
+.ec-app .ec-brand {
+  color: #f1f6fc;
+}
+
+.admin-shell .app-sidebar .sidebar-logo-mark,
+.admin-shell .app-sidebar .sidebar-logo-subtitle,
+.ec-app .ec-brand > span {
+  color: var(--admin-nav-accent);
+  border-color: var(--admin-nav-accent);
+}
+
+.app-shell.admin-shell .app-sidebar .app-navigation :is(a, button),
+.ec-app .ec-nav-group a {
+  color: var(--admin-nav-text) !important;
+}
+
+:root .app-shell.admin-shell .app-sidebar .app-navigation :is(a, button):hover,
+.ec-app .ec-nav-group a:hover {
+  background: var(--admin-nav-active);
+  color: #f1f6fc;
+}
+
+.app-shell.admin-shell .app-sidebar .app-navigation .bg-brand-500,
+.app-shell.admin-shell .app-sidebar .app-navigation a[aria-current="page"],
+.ec-app .ec-sidebar .ec-nav-group a.active {
+  background: var(--admin-nav-active) !important;
+  color: var(--admin-nav-accent) !important;
+  box-shadow: inset 3px 0 var(--admin-nav-accent);
+}
+
+.app-shell.admin-shell .app-sidebar-footer > div {
+  background: var(--admin-navy);
+  border-color: var(--admin-nav-border);
+}
+
+.admin-shell .app-sidebar-footer .text-gray-800 { color: #f1f6fc !important; }
+.admin-shell .app-sidebar-footer button { color: #ffb5bf; }
+.admin-shell .app-sidebar-footer button:hover { background: #432e40; }
+
+.app-shell.admin-shell .app-topbar,
+.admin-shell .app-footer {
+  background: var(--surface);
+  color: var(--text-secondary);
+  border-color: var(--border);
+}
+
+.app-shell.admin-shell .app-topbar button {
+  background: var(--surface-soft);
+  color: var(--text);
+  border-color: var(--border);
+}
+
+.admin-shell :is(.dashboard-heading, .dashboard-chart-panel, .dashboard-stat-card) { border-color: var(--border); }
+.admin-shell .dashboard-heading,
+.ec-app .ec-welcome {
+  background: var(--admin-header);
+  border-color: var(--admin-nav-border);
+  color: #f1f6fc;
+}
+.admin-shell .dashboard-heading .dashboard-eyebrow,
+.ec-app .ec-welcome .ec-eyebrow { color: var(--admin-nav-accent); }
+.admin-shell .dashboard-intro,
+.ec-app .ec-welcome p { color: var(--admin-nav-text); }
+
+.admin-shell :is(.dashboard-chart-panel, .dashboard-stat-card) { background: var(--surface); }
+.admin-shell :is(.dashboard-stat-label, .dashboard-stat-description, .dashboard-section-heading p) { color: var(--text-muted); }
+.admin-shell .dashboard-stat-value { color: var(--text); }
+.admin-shell :is(.dashboard-date-chip, .dashboard-section-tag:not(.dashboard-section-tag-gold)) {
+  background: var(--surface-soft);
+  border-color: var(--border);
+  color: var(--text-secondary);
+}
+.admin-shell .dashboard-chart-panel .recharts-cartesian-grid line { stroke: var(--border); }
+.admin-shell .dashboard-chart-panel .recharts-bar-rectangle path { fill: var(--brand); }
+.dark .admin-shell .dashboard-chart-panel .recharts-bar-rectangle path { fill: var(--admin-nav-accent); }
+
+:is(.admin-shell, .ec-app) table thead th {
+  background: var(--surface-soft);
+  color: var(--text-secondary);
+  border-color: var(--border);
+}
+:is(.admin-shell, .ec-app) table tbody td {
+  color: var(--text);
+  border-color: var(--border);
+}
+.dark :is(.admin-shell, .ec-app) table tbody tr:hover { background-color: var(--surface-soft); }
+.admin-shell .app-content [data-theme] {
+  --surface: var(--admin-panel);
+  --text: var(--admin-panel-text);
+  --canvas: var(--page);
+  --line: var(--border);
+  --muted: var(--text-muted);
+  --selected: var(--brand-soft);
+}
+.admin-shell .app-content [data-theme="light"] { --accent: var(--brand); }
+.admin-shell .app-content [data-theme="dark"] { --accent: var(--admin-nav-accent); }
+.admin-shell .app-content :is(.bg-gray-50, .bg-slate-50) { background-color: var(--surface-soft) !important; }
+:is(.admin-shell, .ec-app) :is(.text-brand-700, .text-indigo-700, .text-blue-700) { color: var(--admin-link) !important; }
+.ec-app .ec-welcome .ec-button { color: #132e36; background: var(--admin-nav-accent); }
+.ec-app .ec-chart-column i { background: var(--brand); }
+.ec-app .ec-badge:not(.ec-badge-amber) { color: var(--admin-link); }
