@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { onlineProductApi, shopApi } from "../api/endpoints";
 import { useAuth } from "../context/AuthContext.jsx";
-import { useTheme } from "../context/ThemeContext.jsx";
+import ThemeSelect from "../components/ThemeSelect.jsx";
 import "./storefront.css";
 import { useStoreLocale } from "../context/StoreLocaleContext";
 import { StorePolicyLinks, StorePreferencesBar, StorePublishedContent, StoreSeo } from "../components/StoreExperience";
@@ -25,6 +25,7 @@ const selections = [
   ["best", "Best sellers"],
   ["offers", "Special offers"],
 ];
+const productsPerPage = 24;
 
 const hasOffer = (product) => {
   const { regular, current } = productPrice(product);
@@ -45,7 +46,6 @@ export default function Storefront() {
   const headerRef = useRef(null);
   const searchInputRef = useRef(null);
   const { user, logout } = useAuth();
-  const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const [brand, setBrand] = useState("");
   const [products, setProducts] = useState([]);
@@ -60,6 +60,8 @@ export default function Storefront() {
   const [sort, setSort] = useState("featured");
   const [selection, setSelection] = useState("featured");
   const [offersOnly, setOffersOnly] = useState(false);
+  const [showAllCategories, setShowAllCategories] = useState(false);
+  const [catalogPage, setCatalogPage] = useState(1);
   const [detail, setDetail] = useState(null);
   const [shopSettings, setShopSettings] = useState(null);
   const [favorites, setFavorites] = useState(() => { try { const saved = JSON.parse(localStorage.getItem("mahir-online-favorites-v2") || "[]"); return Array.isArray(saved) ? saved : []; } catch { return []; } });
@@ -152,6 +154,18 @@ export default function Storefront() {
   const cartCount = Object.values(cart).reduce((sum, quantity) => sum + quantity, 0);
   const cartTotal = cartItems.reduce((sum, product) => sum + productPrice(product).current * cart[product.id], 0);
   const cartSavings = cartItems.reduce((sum, product) => sum + (productPrice(product).regular - productPrice(product).current) * cart[product.id], 0);
+  const pageCount = Math.max(1, Math.ceil(filtered.length / productsPerPage));
+  const page = Math.min(catalogPage, pageCount);
+  const visibleProducts = filtered.slice((page - 1) * productsPerPage, page * productsPerPage);
+
+  useEffect(() => {
+    setCatalogPage(1);
+  }, [category, query, sort, brand, favoritesOnly, offersOnly]);
+
+  function moveCatalogPage(number) {
+    setCatalogPage(number);
+    document.getElementById("collection")?.scrollIntoView({ block: "start" });
+  }
 
   function addToCart(product) {
     if (product.online_quantity <= 0) return;
@@ -203,7 +217,7 @@ export default function Storefront() {
     { name: "Panjabi", image: PRODUCT_IMAGES[2], query: "panjabi" },
     { name: "Occasion wear", image: PRODUCT_IMAGES[1], query: "" },
   ];
-  const categoryCards = categories.length ? categories.slice(0, 4) : editorialCategories;
+  const categoryCards = categories.length ? categories.slice(0, showAllCategories ? undefined : 8) : editorialCategories;
 
   return (
     <div className="storefront premium-store">
@@ -214,15 +228,19 @@ export default function Storefront() {
           <Link className="store-brand" to="/" aria-label="Mahir Sherwani home">
             <span className="brand-mark" aria-hidden="true">M</span><span>MAHIR <i>SHERWANI</i></span>
           </Link>
-          <nav className="premium-nav" aria-label="Main navigation">
-            <a href="#edits">Categories</a>
-            <a href="#collection" onClick={() => browse()}>Collection</a>
-            <a href="#offers">Offers</a>
-            <a href="#story">Our story</a>
-          </nav>
+          <form className="premium-search" role="search" onSubmit={event => {
+            event.preventDefault();
+            searchInputRef.current?.blur();
+            document.getElementById("collection")?.scrollIntoView({ block: "start" });
+          }}>
+            <span className="store-search-icon" aria-hidden="true" />
+            <label className="sr-only" htmlFor="store-product-search">Search products</label>
+            <input id="store-product-search" ref={searchInputRef} type="search" placeholder="Search styles, colours or sizes"
+              value={query} onChange={event => { setQuery(event.target.value); setCategory("All styles"); setOffersOnly(false); }} />
+            <button type="submit">Search</button>
+          </form>
           <div className="premium-header-actions">
-            <button className="premium-theme" type="button" aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
-              onClick={toggleTheme}>{theme === "dark" ? "☼" : "◐"}</button>
+            <ThemeSelect />
             {user ? <button className="premium-account" type="button" onClick={() => { logout(); window.location.reload(); }}>Sign out</button>
               : <Link className="premium-account" to="/login">Sign in</Link>}
             {user?.role === "customer" && <Link className="premium-account" to="/my-orders">My orders</Link>}
@@ -232,17 +250,13 @@ export default function Storefront() {
               <span>{cartCount}</span>
             </button>
           </div>
+          <nav className="premium-nav" aria-label="Main navigation">
+            <a href="#edits">Categories</a>
+            <a href="#collection" onClick={() => browse()}>Collection</a>
+            <a href="#offers">Offers</a>
+            <a href="#story">Our story</a>
+          </nav>
         </div>
-        <form className="premium-search" role="search" onSubmit={event => {
-          event.preventDefault();
-          searchInputRef.current?.blur();
-          document.getElementById("collection")?.scrollIntoView({ block: "start" });
-        }}>
-          <label className="sr-only" htmlFor="store-product-search">Search products</label>
-          <input id="store-product-search" ref={searchInputRef} type="search" placeholder="Search sherwanis, colours, sizes…"
-            value={query} onChange={event => { setQuery(event.target.value); setCategory("All styles"); setOffersOnly(false); }} />
-          <button type="submit">Search</button>
-        </form>
       </header>
 
       <main>
@@ -272,7 +286,7 @@ export default function Storefront() {
             <h2 id="category-title">Shop by category</h2>
             <a className="premium-text-link" href="#collection" onClick={() => browse()}>View all styles</a>
           </div>
-          <div className="premium-category-grid">
+          <div className="premium-category-grid" id="store-category-grid">
             {categoryCards.map(item => <a key={item.name} href="#collection" className="premium-category"
               onClick={() => browse(item.query == null ? { category: item.name } : { query: item.query })}>
               <div className="premium-category-image">
@@ -281,6 +295,8 @@ export default function Storefront() {
               <div><h3>{item.name}</h3>{item.count != null && <span>{item.count} styles</span>}</div>
             </a>)}
           </div>
+          {categories.length > 8 && <button className="premium-filter category-more" type="button" aria-controls="store-category-grid" aria-expanded={showAllCategories}
+            onClick={() => setShowAllCategories(value => !value)}>{showAllCategories ? "Show fewer categories" : "Show all categories"}</button>}
         </section>
 
         <section id="featured" className="premium-section premium-merchandising" aria-labelledby="featured-title">
@@ -306,7 +322,7 @@ export default function Storefront() {
 
         <section id="collection" className="premium-section premium-catalog" aria-labelledby="catalog-title">
           <div className="premium-section-heading">
-            <h2 id="catalog-title">{favoritesOnly ? "Saved styles" : offersOnly ? "Special offers" : "Shop the collection"}</h2>
+            <h2 id="catalog-title">{favoritesOnly ? "Saved styles" : offersOnly ? "Special offers" : category !== "All styles" ? category : "Shop the collection"}</h2>
             <span className="product-count" role="status">{loading ? "Loading collection…" : loadError ? "Collection unavailable" : filtered.length + " styles"}</span>
           </div>
           <div className="premium-catalog-tools">
@@ -336,8 +352,13 @@ export default function Storefront() {
           {query && <p className="premium-query">Results for “{query.trim()}”</p>}
           {loading ? <div className="catalog-message" role="status">Loading the collection…</div>
             : loadError ? <div className="catalog-message"><p role="alert">{loadError}</p><button className="premium-filter" type="button" onClick={() => setCatalogAttempt(attempt => attempt + 1)}>Try again</button></div>
-            : filtered.length ? <div className="product-grid">{filtered.map(renderProduct)}</div>
+            : filtered.length ? <div className="product-grid catalog-grid">{visibleProducts.map(renderProduct)}</div>
             : <p className="catalog-message">{products.length ? "No styles match these filters." : "The collection is being updated. Check back soon."}</p>}
+          {!loading && !loadError && pageCount > 1 && <nav className="catalog-pagination" aria-label="Catalog pages">
+            <button type="button" className="premium-filter" disabled={page === 1} onClick={() => moveCatalogPage(page - 1)}>Previous</button>
+            <span>Page {page} of {pageCount}</span>
+            <button type="button" className="premium-filter" disabled={page === pageCount} onClick={() => moveCatalogPage(page + 1)}>Next</button>
+          </nav>}
         </section>
 
         <StorePublishedContent />

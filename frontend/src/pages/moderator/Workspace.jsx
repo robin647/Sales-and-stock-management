@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { useTheme } from "../../context/ThemeContext";
+import ThemeSelect from "../../components/ThemeSelect";
 import { errorMessage } from "../../utils/apiError";
 import { Catalog, ProductDetail, ProductTable } from "./Catalog";
 import { Downloads, Manage } from "./Manage";
@@ -78,15 +79,13 @@ function Dashboard() {
 
 export default function ModeratorWorkspace({ admin = false }) {
   const { user, loading, logout } = useAuth();
-  const { theme: adminTheme } = useTheme();
+  const { theme } = useTheme();
   const location = useLocation();
   const navigate = useNavigate();
-  const [theme, setTheme] = useState(() => localStorage.getItem("moderator-theme") || "light");
   const [notice, setNotice] = useState("");
   const [signingOut, setSigningOut] = useState(false);
   const allowed = user?.role === "moderator";
 
-  useEffect(() => { localStorage.setItem("moderator-theme", theme); }, [theme]);
   useEffect(() => {
     if (!notice) return;
     const timer = window.setTimeout(() => setNotice(""), 4500);
@@ -115,7 +114,7 @@ export default function ModeratorWorkspace({ admin = false }) {
   ];
   const toast = notice && <div className={styles.toast} role="status">{notice}</div>;
 
-  if (admin) return <section className={`${styles.workspace} ${styles.adminWorkspace}`} data-theme={adminTheme}>
+  if (admin) return <section className={`${styles.workspace} ${styles.adminWorkspace}`} data-theme={theme}>
     <Routes>
       <Route index element={<Manage key="accounts" kind="accounts" notify={setNotice} />} />
       <Route path="categories" element={<Manage key="categories" kind="categories" notify={setNotice} />} />
@@ -149,7 +148,7 @@ export default function ModeratorWorkspace({ admin = false }) {
           <div className={styles.body}>
             <header className={styles.topbar}>
               <Link to="/">Visit shop</Link>
-              <button onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>{theme === "dark" ? "Light theme" : "Dark theme"}</button>
+              <ThemeSelect />
             </header>
             <main className={styles.content}>
               <Routes>

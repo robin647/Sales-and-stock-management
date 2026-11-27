@@ -36,6 +36,7 @@ const ShowroomDashboard = lazy(() => import("./pages/showroom/ShowroomDashboard.
 const StockEntry = lazy(() => import("./pages/showroom/StockEntry.jsx"));
 import { WhatsAppButton } from "./components/SiteFooter.jsx";
 import AIAssistantButton from "./components/AIAssistantButton.jsx";
+import ThemeSelect from "./components/ThemeSelect.jsx";
 
 function LegacyRoute() {
   const location = useLocation(), params = useParams();
@@ -54,6 +55,7 @@ export default function App() {
   const { isAdmin } = useAuth();
   const { pathname } = useLocation();
   const moderatorPage = /^\/moderator(?:\/|$)/i.test(pathname);
+  const standalonePage = /^\/(?:login|signup|verify-email|checkout|my-orders|support|pages\/[^/]+|admin\/login|showroom\/login|moderator(?:\/login)?)\/?$/i.test(pathname);
 
   useEffect(() => {
     const preventWheelChange = (event) => {
@@ -104,6 +106,7 @@ export default function App() {
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
     </Suspense>
+    {standalonePage && <ThemeSelect floating />}
     {isAdmin && !moderatorPage && <AIAssistantButton />}
     {!moderatorPage && <WhatsAppButton />}
     </>

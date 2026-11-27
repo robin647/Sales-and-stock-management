@@ -1,52 +1,57 @@
 .admin-shell,
-.ec-app {
-  --admin-navy: #162438;
-  --admin-navy-deep: #111d2e;
-  --admin-nav-active: #243d50;
-  --admin-nav-text: #c5d3e2;
-  --admin-nav-muted: #a9bed1;
-  --admin-nav-accent: #69ddcd;
-  --admin-nav-border: #34475f;
-  --admin-header: #1d3148;
-  --brand: #0f766e;
-  --brand-hover: #115e59;
-  --brand-light: #cceee8;
-  --brand-soft: #edf8f5;
-  --page: #edf2f7;
+.ec-app,
+.admin-login {
+  --admin-sidebar: #171717;
+  --admin-sidebar-deep: #101010;
+  --admin-nav-active: #383838;
+  --admin-nav-text: #dedede;
+  --admin-nav-muted: #c3c3c3;
+  --admin-nav-accent: #f5f5f5;
+  --admin-nav-border: #444444;
+  --admin-header: #222222;
+  --brand: #262626;
+  --brand-hover: #171717;
+  --brand-light: #ebebeb;
+  --brand-soft: #f6f6f6;
+  --page: #f3f3f3;
   --surface: #fff;
-  --surface-soft: #f3f6fa;
-  --text: #172437;
-  --text-secondary: #394b61;
-  --text-muted: #50647a;
-  --border: #d5dfeb;
-  --accent: #0f766e;
-  --admin-link: #115e59;
+  --surface-soft: #f6f6f6;
+  --text: #191919;
+  --text-secondary: #3d3d3d;
+  --text-muted: #535353;
+  --border: #dedede;
+  --accent: #262626;
+  --admin-link: #171717;
+  --admin-action: #242424;
+  --admin-on-action: #fff;
   --admin-panel: var(--surface);
   --admin-panel-text: var(--text);
 }
 
-.dark :is(.admin-shell, .ec-app) {
-  --brand-light: #234947;
-  --brand-soft: #1b3439;
-  --page: #101a29;
-  --surface: #18263a;
-  --surface-soft: #21324a;
-  --text: #eef4fb;
-  --text-secondary: #d0dceb;
-  --text-muted: #a9bbd0;
-  --border: #354961;
-  --accent: #69ddcd;
-  --admin-link: #8ce5d9;
+.dark :is(.admin-shell, .ec-app, .admin-login) {
+  --brand-light: #414141;
+  --brand-soft: #2a2a2a;
+  --page: #111111;
+  --surface: #1d1d1d;
+  --surface-soft: #292929;
+  --text: #f5f5f5;
+  --text-secondary: #e2e2e2;
+  --text-muted: #bfbfbf;
+  --border: #444444;
+  --accent: #f5f5f5;
+  --admin-link: #f1f1f1;
+  --admin-action: #f5f5f5;
+  --admin-on-action: #151515;
 }
 
 :is(.app-shell.admin-shell .app-sidebar, .ec-app .ec-sidebar) {
-  background: var(--admin-navy);
+  background: var(--admin-sidebar);
   color: var(--admin-nav-text);
   border-color: var(--admin-nav-border);
 }
 
 .admin-shell .app-sidebar :is(.app-sidebar-brand, .app-sidebar-footer) {
-  background: var(--admin-navy-deep);
+  background: var(--admin-sidebar-deep);
   border-color: var(--admin-nav-border);
 }
 
@@ -58,7 +63,7 @@
 
 .admin-shell .app-sidebar .sidebar-logo-name,
 .ec-app .ec-brand {
-  color: #f1f6fc;
+  color: #fafafa;
 }
 
 .admin-shell .app-sidebar .sidebar-logo-mark,
@@ -76,7 +81,7 @@
 :root .app-shell.admin-shell .app-sidebar .app-navigation :is(a, button):hover,
 .ec-app .ec-nav-group a:hover {
   background: var(--admin-nav-active);
-  color: #f1f6fc;
+  color: #fafafa;
 }
 
 .app-shell.admin-shell .app-sidebar .app-navigation .bg-brand-500,
@@ -88,13 +93,13 @@
 }
 
 .app-shell.admin-shell .app-sidebar-footer > div {
-  background: var(--admin-navy);
+  background: var(--admin-sidebar);
   border-color: var(--admin-nav-border);
 }
 
-.admin-shell .app-sidebar-footer .text-gray-800 { color: #f1f6fc !important; }
+.admin-shell .app-sidebar-footer .text-gray-800 { color: #fafafa !important; }
 .admin-shell .app-sidebar-footer button { color: #ffb5bf; }
-.admin-shell .app-sidebar-footer button:hover { background: #432e40; }
+.admin-shell .app-sidebar-footer button:hover { background: #383033; }
 
 .app-shell.admin-shell .app-topbar,
 .admin-shell .app-footer {
@@ -114,7 +119,7 @@
 .ec-app .ec-welcome {
   background: var(--admin-header);
   border-color: var(--admin-nav-border);
-  color: #f1f6fc;
+  color: #fafafa;
 }
 .admin-shell .dashboard-heading .dashboard-eyebrow,
 .ec-app .ec-welcome .ec-eyebrow { color: var(--admin-nav-accent); }
@@ -155,6 +160,29 @@
 .admin-shell .app-content [data-theme="dark"] { --accent: var(--admin-nav-accent); }
 .admin-shell .app-content :is(.bg-gray-50, .bg-slate-50) { background-color: var(--surface-soft) !important; }
 :is(.admin-shell, .ec-app) :is(.text-brand-700, .text-indigo-700, .text-blue-700) { color: var(--admin-link) !important; }
-.ec-app .ec-welcome .ec-button { color: #132e36; background: var(--admin-nav-accent); }
 .ec-app .ec-chart-column i { background: var(--brand); }
 .ec-app .ec-badge:not(.ec-badge-amber) { color: var(--admin-link); }
+
+.admin-shell .app-content :is(button, a):is(.bg-brand-500, .bg-brand-600, .bg-brand-700, .bg-blue-600, .bg-indigo-600, .c-button:not(.secondary)),
+.ec-app .ec-button:not(.ec-button-light),
+:root:not(.dark) .admin-login .login-submit,
+.dark .admin-login .login-submit {
+  background: var(--admin-action) !important;
+  color: var(--admin-on-action) !important;
+  border-color: var(--admin-action) !important;
+  border-radius: 8px;
+}
+.admin-shell .app-content :is(button, a):is(.bg-brand-500, .bg-brand-600, .bg-brand-700, .bg-blue-600, .bg-indigo-600, .c-button:not(.secondary)):hover:not(:disabled),
+.ec-app .ec-button:not(.ec-button-light):hover:not(:disabled),
+.admin-login .login-submit:hover:not(:disabled) { opacity: .86; }
+:root:not(.dark) .admin-login,
+.dark .admin-login { background: var(--page); color: var(--text); }
+:root:not(.dark) .admin-login .login-card,
+.dark .admin-login .login-card { background: var(--surface); border-color: var(--border); }
+.admin-login .login-brandmark {
+  background-color: var(--admin-action) !important;
+  color: var(--admin-on-action) !important;
+}
+:root:not(.dark) .admin-login .login-title,
+.dark .admin-login .login-title { color: var(--text) !important; }
+.ec-app .ec-sidebar .ec-nav-search::placeholder { color: var(--admin-nav-muted); }
