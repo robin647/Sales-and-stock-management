@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import TableActionMenu from "../../components/TableActionMenu";
 import { errorMessage } from "../../utils/apiError";
 import { Heading, LoadState, Pager } from "./components";
 import { download, useWorkspaceData, workspaceApi } from "./data";
@@ -35,6 +36,8 @@ export default function FacebookOrders({ notify }) {
   const [pdfName, setPdfName] = useState("");
   const [reading, setReading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
   const [progress, setProgress] = useState(null);
   const [scanMessage, setScanMessage] = useState("");
   const [failure, setFailure] = useState("");
@@ -46,7 +49,7 @@ export default function FacebookOrders({ notify }) {
   const [exportError, setExportError] = useState("");
   const editor = useRef(null);
   const result = useWorkspaceData(`${ordersPath}?page=${page}&${range}`);
-  const busy = reading || saving;
+  const busy = reading || saving || deleting;
   const zone = draft.delivery_zone || suggestDeliveryZone(draft.address, draft.area);
   const destination = draft.courier_destination || suggestSteadfastDestination(draft.address, draft.area);
   const weight = Number(draft.weight_kg);
@@ -145,6 +148,25 @@ export default function FacebookOrders({ notify }) {
       setFailure(errorMessage(error));
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function deleteOrder(order) {
+    if (!window.confirm(`Permanently delete Facebook order ${order.tracking_id}?`)) return;
+    setDeleting(true);
+    setDeleteError("");
+    try {
+      await workspaceApi.remove(`${ordersPath}${order.id}/`);
+      if (editing === order.id) clearDraft();
+      if (page > 1 && result.data.results.length === 1) {
+        setPage((current) => current === page ? page - 1 : current);
+      }
+      result.reload();
+      notify("Facebook order deleted.");
+    } catch (error) {
+      setDeleteError(errorMessage(error));
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -282,12 +304,24 @@ export default function FacebookOrders({ notify }) {
     </div>
     <section className={styles.panel}>
       <h2>Order history</h2>
+      {deleteError && <p className={styles.error} role="alert">{deleteError}</p>}
       <LoadState result={history}>{(data) => data.results.length ? <>
         <div className={styles.tableWrap}><table>
-          <thead><tr><th>Tracking ID</th><th>Customer</th><th>Delivery address</th><th>Status</th><th>Units</th><th>COD requested</th><th>Customer rate</th><th>Steadfast charge</th><th>Net sales</th><th>Recorded</th><th>Actions</th></tr></thead>
+          <thead><tr><th className={styles.orderIdentity}>Order / Customer</th><th>Delivery address</th><th>Status</th><th>Units</th><th>COD requested</th><th>Customer rate</th><th>Steadfast charge</th><th>Net sales</th><th>Recorded</th></tr></thead>
           <tbody>{data.results.map((order) => <tr key={order.id}>
-            <td><strong>{order.tracking_id}</strong>{order.invoice && <small>Invoice {order.invoice}</small>}</td>
-            <td>{order.customer_name}<small>{order.phone}</small></td>
+            <td className={styles.orderIdentity}>
+              <div className={styles.orderIdentityContent}>
+                <TableActionMenu>
+                  <button type="button" disabled={busy} onClick={() => edit(order)}>Update</button>
+                  <button type="button" className="text-red-700" disabled={busy} onClick={() => deleteOrder(order)}>Delete</button>
+                </TableActionMenu>
+                <div>
+                  <strong>{order.customer_name}</strong>
+                  <small>{order.phone}</small>
+                  <small>{order.tracking_id}{order.invoice && ` · Invoice ${order.invoice}`}</small>
+                </div>
+              </div>
+            </td>
             <td className={styles.orderAddress}>{order.address}{order.area && <small>{order.area}</small>}</td>
             <td>{statusLabels[order.status]}</td>
             <td>{number.format(order.quantity)}</td>
@@ -296,7 +330,6 @@ export default function FacebookOrders({ notify }) {
             <td className={styles.orderAmount}>{order.courier_charge == null ? "—" : taka.format(order.courier_charge)}</td>
             <td className={styles.orderAmount}>{order.status === "pending" || order.net_sales == null ? "—" : taka.format(order.net_sales)}</td>
             <td>{date.format(new Date(order.created_at))}</td>
-            <td><button type="button" disabled={busy} onClick={() => edit(order)}>Edit</button></td>
           </tr>)}</tbody>
         </table></div>
         <Pager data={data} page={page} onPage={setPage} />

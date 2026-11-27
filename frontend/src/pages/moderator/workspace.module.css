@@ -111,6 +111,22 @@
 .workspace th, .workspace td { padding: .72rem; border-bottom: 1px solid var(--line); vertical-align: middle; }
 .workspace th { color: var(--muted); font-size: .76rem; white-space: nowrap; }
 .workspace td small { margin-top: .15rem; }
+.orderIdentity {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--surface);
+  box-shadow: inset -1px 0 var(--line);
+}
+.orderIdentityContent {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  width: clamp(8.5rem, 32vw, 13rem);
+  overflow-wrap: anywhere;
+}
+.orderIdentityContent button { flex-shrink: 0; }
+.orderIdentityContent > div { min-width: 0; }
 .productLink { display: flex; align-items: center; gap: .65rem; min-width: 110px; }
 .thumbnail { width: 42px; height: 42px; object-fit: cover; border-radius: 6px; }
 .filters, .editor, .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr)); gap: .8rem; }

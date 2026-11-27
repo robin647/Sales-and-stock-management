@@ -104,11 +104,16 @@ class AccountViewSet(mixins.CreateModelMixin, mixins.ListModelMixin, mixins.Retr
 
 
 class FacebookOrderViewSet(mixins.CreateModelMixin, mixins.ListModelMixin, mixins.UpdateModelMixin,
-                           viewsets.GenericViewSet):
+                           mixins.DestroyModelMixin, viewsets.GenericViewSet):
     lookup_value_regex = r"[0-9]+"
     permission_classes = [WorkspaceAdminPermission]
     serializer_class = FacebookOrderSerializer
     queryset = FacebookOrder.objects.all()
+
+    @transaction.atomic
+    def update(self, request, *args, **kwargs):
+        self.queryset = self.queryset.select_for_update()
+        return super().update(request, *args, **kwargs)
 
     @action(detail=False, methods=["get"], url_path="steadfast-quote")
     def steadfast_quote(self, request):

@@ -159,6 +159,12 @@ class WorkspaceTests(TestCase):
         self.assertEqual(rows[1][1], order["tracking_id"])
         self.assertEqual(rows[1][-4:], (70, 80, 29.15, 2885.35))
         self.assertEqual(admin.get(url + "export/", {**params, "end_date": "2000-01-01"}).status_code, 400)
+        self.assertEqual(moderator.delete(first_url).status_code, 403)
+        self.assertEqual(admin.delete(first_url).status_code, 204)
+        self.assertEqual(admin.delete(first_url).status_code, 404)
+        remaining = admin.get(url).data
+        self.assertEqual([row["id"] for row in remaining["results"]], [second.data["id"]])
+        self.assertEqual(remaining["summary"]["net_sales"], "-110.00")
 
     def test_steadfast_quote_validates_route_and_uses_official_delivery_amount(self):
         cache.clear()
