@@ -228,17 +228,24 @@ export default function Storefront() {
           <Link className="store-brand" to="/" aria-label="Mahir Sherwani home">
             <span className="brand-mark" aria-hidden="true">M</span><span>MAHIR <i>SHERWANI</i></span>
           </Link>
-          <form className="premium-search" role="search" onSubmit={event => {
-            event.preventDefault();
-            searchInputRef.current?.blur();
-            document.getElementById("collection")?.scrollIntoView({ block: "start" });
-          }}>
-            <span className="store-search-icon" aria-hidden="true" />
-            <label className="sr-only" htmlFor="store-product-search">Search products</label>
-            <input id="store-product-search" ref={searchInputRef} type="search" placeholder="Search styles, colours or sizes"
-              value={query} onChange={event => { setQuery(event.target.value); setCategory("All styles"); setOffersOnly(false); }} />
-            <button type="submit">Search</button>
-          </form>
+          <div className="premium-header-browse">
+            <form className="premium-search" role="search" onSubmit={event => {
+              event.preventDefault();
+              searchInputRef.current?.blur();
+              document.getElementById("collection")?.scrollIntoView({ block: "start" });
+            }}>
+              <label className="sr-only" htmlFor="store-product-search">Search products</label>
+              <input id="store-product-search" ref={searchInputRef} type="search" placeholder="Search styles"
+                value={query} onChange={event => { setQuery(event.target.value); setCategory("All styles"); setOffersOnly(false); }} />
+              <button type="submit" aria-label="Search"><span className="store-search-icon" aria-hidden="true" /></button>
+            </form>
+            <nav className="premium-nav" aria-label="Main navigation">
+              <a href="#edits">Categories</a>
+              <a href="#collection" onClick={() => browse()}>Collection</a>
+              <a href="#offers">Offers</a>
+              <a href="#story">Our story</a>
+            </nav>
+          </div>
           <div className="premium-header-actions">
             <ThemeSelect />
             {user ? <button className="premium-account" type="button" onClick={() => { logout(); window.location.reload(); }}>Sign out</button>
@@ -250,12 +257,6 @@ export default function Storefront() {
               <span>{cartCount}</span>
             </button>
           </div>
-          <nav className="premium-nav" aria-label="Main navigation">
-            <a href="#edits">Categories</a>
-            <a href="#collection" onClick={() => browse()}>Collection</a>
-            <a href="#offers">Offers</a>
-            <a href="#story">Our story</a>
-          </nav>
         </div>
       </header>
 

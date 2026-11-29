@@ -2,17 +2,53 @@
 @tailwind components;
 @tailwind utilities;
 
-.theme-control { display: inline-flex; max-width: 100%; }
-.theme-control select {
-  max-width: 100%;
-  min-height: 2.45rem;
-  padding: .35rem .35rem .35rem .55rem;
+.theme-control { position: relative; flex: none; }
+.theme-control summary {
+  display: grid;
+  place-items: center;
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  list-style: none;
+  cursor: pointer;
   border: 1px solid var(--store-line, var(--border));
   border-radius: 8px;
   background: var(--store-surface, var(--surface));
   color: var(--store-ink, var(--text));
+  font-size: 1.15rem;
+  line-height: 1;
+}
+.theme-control summary::-webkit-details-marker { display: none; }
+.theme-control[open] { z-index: 2; }
+.theme-control:not([open]) .theme-options { display: none; }
+.theme-options {
+  position: absolute;
+  inset-block-start: calc(100% + .35rem);
+  inset-inline-end: 0;
+  display: grid;
+  gap: .15rem;
+  min-inline-size: 7rem;
+  padding: .25rem;
+  border: 1px solid var(--store-line, var(--border));
+  border-radius: 9px;
+  background: var(--store-surface, var(--surface));
+  color: var(--store-ink, var(--text));
+  box-shadow: var(--shadow-sm);
+}
+.theme-options button {
+  padding: .4rem .65rem;
+  border-radius: 5px;
+  text-align: start;
   font-size: .8rem;
-  font-weight: 650;
+}
+.theme-options button:hover,
+.theme-options button[aria-pressed="true"] {
+  background: var(--store-field, var(--surface-soft));
+  color: var(--store-brand, var(--brand));
+}
+.theme-options button[aria-pressed="true"] { font-weight: 700; }
+.theme-control-floating .theme-options {
+  inset-block: auto calc(100% + .35rem);
+  inset-inline: 0 auto;
 }
 .theme-control-floating {
   position: fixed;
