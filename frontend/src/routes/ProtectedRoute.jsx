@@ -12,7 +12,7 @@ export default function ProtectedRoute({ children, requireAdmin = false, require
     requireAdmin ? user.role === "admin" : user.role !== "customer"
   );
   if (!allowed) {
-    return <Navigate to={requireShowroom ? "/showroom/login" : "/admin/login"} state={{ returnTo: location.pathname + location.search }} replace />;
+    return <Navigate to={requireShowroom ? "/showroom/login" : "/easy/admin/login"} state={{ returnTo: location.pathname + location.search }} replace />;
   }
 
   return children;

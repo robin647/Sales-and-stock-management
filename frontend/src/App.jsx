@@ -44,10 +44,10 @@ function LegacyRoute() {
   const { user, loading } = useAuth();
   if (loading) return null;
   let target = legacyAdminPaths[location.pathname];
-  if (location.pathname.startsWith("/ecommerce")) target = `/admin/ecommerce/${params.module || "dashboard"}`;
-  if (location.pathname === "/reports") target = user?.role === "showroom_user" ? "/showroom/reports" : "/admin/reports";
-  if (location.pathname === "/stock") target = user?.role === "showroom_user" ? "/showroom/stock" : "/admin/stock-entry";
-  if (location.pathname === "/balance") target = user?.role === "showroom_user" ? "/showroom/balance" : "/admin/balance-entry";
+  if (location.pathname.startsWith("/ecommerce")) target = `/easy/admin/ecommerce/${params.module || "dashboard"}`;
+  if (location.pathname === "/reports") target = user?.role === "showroom_user" ? "/showroom/reports" : "/easy/admin/reports";
+  if (location.pathname === "/stock") target = user?.role === "showroom_user" ? "/showroom/stock" : "/easy/admin/stock-entry";
+  if (location.pathname === "/balance") target = user?.role === "showroom_user" ? "/showroom/balance" : "/easy/admin/balance-entry";
   if (location.pathname === "/change-password") target = "/showroom/change-password";
   return <Navigate to={(target || "/") + location.search + location.hash} state={location.state} replace />;
 }
@@ -56,7 +56,7 @@ export default function App() {
   const { isAdmin } = useAuth();
   const { pathname } = useLocation();
   const moderatorPage = /^\/moderator(?:\/|$)/i.test(pathname);
-  const standalonePage = /^\/(?:login|signup|verify-email|checkout|my-orders|account\/(?:profile|change-password)|support|pages\/[^/]+|admin\/login|showroom\/login|moderator(?:\/login)?)\/?$/i.test(pathname);
+  const standalonePage = /^\/(?:login|signup|verify-email|checkout|my-orders|account\/(?:profile|change-password)|support|pages\/[^/]+|easy\/admin\/login|showroom\/login|moderator(?:\/login)?)\/?$/i.test(pathname);
 
   useEffect(() => {
     const preventWheelChange = (event) => {
@@ -84,10 +84,10 @@ export default function App() {
       <Route path="/account/change-password" element={<CustomerAccountSettings changePassword />} />
       <Route path="/support" element={<CustomerSupport />} />
       <Route path="/pages/:slug" element={<StorePage />} />
-      <Route path="/admin/login" element={<Login portal="admin" />} />
-      <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
-      <Route path="/admin/moderator-management/*" element={<ProtectedRoute requireAdmin><Layout><ModeratorWorkspace admin /></Layout></ProtectedRoute>} />
-      <Route path="/admin/ecommerce/:module?" element={<ProtectedRoute requireCommerce><EcommerceAdmin /></ProtectedRoute>} />
+      <Route path="/easy/admin/login" element={<Login portal="admin" />} />
+      <Route path="/easy/admin" element={<Navigate to="/easy/admin/dashboard" replace />} />
+      <Route path="/easy/admin/moderator-management/*" element={<ProtectedRoute requireAdmin><Layout><ModeratorWorkspace admin /></Layout></ProtectedRoute>} />
+      <Route path="/easy/admin/ecommerce/:module?" element={<ProtectedRoute requireCommerce><EcommerceAdmin /></ProtectedRoute>} />
       {[
         ["dashboard", AdminDashboard], ["customers", Customers], ["showrooms", Showrooms],
         ["products", Products], ["stock-adjustments", StockAdjustments],
@@ -97,10 +97,10 @@ export default function App() {
         ["employees", EmployeeManagement], ["swing", SwingManagement],
         ["producer-cost-management", ProducerCostManagement], ["reports", Reports],
         ["stock-entry", StockEntry], ["balance-entry", BalanceEntry],
-      ].map(([path, Page]) => <Route key={path} path={`/admin/${path}`} element={<ProtectedRoute requireAdmin><Layout><Page /></Layout></ProtectedRoute>} />)}
-      <Route path="/admin/online-products" element={<ProtectedRoute requireAdmin><Layout><Products online /></Layout></ProtectedRoute>} />
-      <Route path="/admin/online-stock" element={<ProtectedRoute requireAdmin><Layout><StockAdjustments online /></Layout></ProtectedRoute>} />
-      <Route path="/admin/online-orders" element={<ProtectedRoute requireAdmin><Layout><CommerceManagement /></Layout></ProtectedRoute>} />
+      ].map(([path, Page]) => <Route key={path} path={`/easy/admin/${path}`} element={<ProtectedRoute requireAdmin><Layout><Page /></Layout></ProtectedRoute>} />)}
+      <Route path="/easy/admin/online-products" element={<ProtectedRoute requireAdmin><Layout><Products online /></Layout></ProtectedRoute>} />
+      <Route path="/easy/admin/online-stock" element={<ProtectedRoute requireAdmin><Layout><StockAdjustments online /></Layout></ProtectedRoute>} />
+      <Route path="/easy/admin/online-orders" element={<ProtectedRoute requireAdmin><Layout><CommerceManagement /></Layout></ProtectedRoute>} />
       <Route path="/showroom/login" element={<Login portal="showroom" />} />
       <Route path="/showroom" element={<Navigate to="/showroom/dashboard" replace />} />
       {[["dashboard", ShowroomDashboard], ["stock", StockEntry], ["balance", BalanceEntry], ["reports", Reports], ["change-password", ChangePassword]].map(([path, Page]) => <Route key={path} path={`/showroom/${path}`} element={<ProtectedRoute requireShowroom><Layout><Page /></Layout></ProtectedRoute>} />)}

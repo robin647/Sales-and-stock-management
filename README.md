@@ -16,8 +16,8 @@ Existing lots and listings keep their balances when the migrations run. For olde
 
 ## Showroom accounts
 
-1. Sign in to the [admin workspace](https://sales-and-stock-management-s7d7.vercel.app/admin/login).
-2. Open **Showrooms** at `/admin/showrooms`. Add the showroom with a username and password, or choose **Set up login** or **Reset login** for an existing showroom to set its account. Keep the showroom active.
+1. Sign in to the [admin workspace](https://sales-and-stock-management-s7d7.vercel.app/easy/admin/login).
+2. Open **Showrooms** at `/easy/admin/showrooms`. Add the showroom with a username and password, or choose **Set up login** or **Reset login** for an existing showroom to set its account. Keep the showroom active.
 3. Staff sign in with that username and password at [Showroom login](https://sales-and-stock-management-s7d7.vercel.app/showroom/login). For local development, use `http://localhost:5173/showroom/login`.
 4. Showroom staff can access their assigned showroom's dashboard, stock, daily balance, reports, and password change. Admins can select any showroom on **Stock Entry** and **Balance Entry**.
 
@@ -28,7 +28,7 @@ username and password set by an admin. The dashboard, products, and asset
 downloads are available after sign-in. For local Vite development, open
 `http://localhost:5173/moderator`.
 
-Admins sign in at `/admin/login` and choose **Moderator Management** in the admin
+Admins sign in at `/easy/admin/login` and choose **Moderator Management** in the admin
 sidebar. Use **Accounts** to create or deactivate moderators and reset passwords.
 Product, category, and asset tools are also available in **Moderator Management**.
 
@@ -78,12 +78,12 @@ configuration.
 | Public ecommerce | `/` |
 | Customer signup / login | `/signup` / `/login` |
 | Existing customer email verification | `/verify-email` |
-| Administration login / dashboard | `/admin/login` / `/admin/dashboard` |
-| Ecommerce administration | `/admin/ecommerce/dashboard` |
+| Administration login / dashboard | `/easy/admin/login` / `/easy/admin/dashboard` |
+| Ecommerce administration | `/easy/admin/ecommerce/dashboard` |
 | Showroom login / dashboard | `/showroom/login` / `/showroom/dashboard` |
 
-Admin features now use `/admin/...`; showroom features use `/showroom/...`.
-Old feature links redirect to their new addresses. API URLs remain under `/api/`.
+Admin features now use `/easy/admin/...`; showroom features use `/showroom/...`.
+Legacy feature links such as `/products` and `/ecommerce/dashboard` redirect to their new addresses. API URLs remain under `/api/`.
 Staff continue using their existing usernames and passwords. Customers use a
 verified email and their own password. Signup emails contain a six-digit OTP,
 valid for **60 seconds after the mail service accepts it**, usable once. Resend
@@ -100,8 +100,8 @@ unverified customers cannot refresh them or log in again before verification.
 
 Render Free-তে Gmail credentials ছাড়াও admin থেকে test account তৈরি করা যাবে:
 
-1. `/admin/login`-এ আপনার existing admin account দিয়ে login করুন।
-2. `/admin/customers` অথবা `/admin/ecommerce/customers` খুলুন।
+1. `/easy/admin/login`-এ আপনার existing admin account দিয়ে login করুন।
+2. `/easy/admin/customers` অথবা `/easy/admin/ecommerce/customers` খুলুন।
 3. **Create test customer** চাপুন; নতুন test email (যেমন `demo@example.test`),
    নাম এবং নিজের strong password দিন। OTP বা Gmail setup লাগবে না।
 4. আলাদা incognito/private window-তে `/login` খুলে ওই email ও password দিয়ে

@@ -105,7 +105,7 @@ export default function ModeratorWorkspace({ admin = false }) {
     }
   }
 
-  const basePath = admin ? "/admin/moderator-management" : "/moderator";
+  const basePath = admin ? "/easy/admin/moderator-management" : "/moderator";
   const entryPage = /^\/moderator(?:\/login)?\/?$/i.test(location.pathname);
   const tools = [
     <Route key="products" path="products" element={<Catalog basePath={basePath} isAdmin={admin} notify={setNotice} />} />,

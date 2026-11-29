@@ -1,6 +1,6 @@
 # Ecommerce administration
 
-Open **ECOMMERCE ADMIN** from the existing admin sidebar, or visit `/ecommerce/dashboard`. The showroom/wholesale workspace remains at `/admin`. Existing product, inventory, employee and wholesale routes remain available to their original users.
+Open **ECOMMERCE ADMIN** from the existing admin sidebar, or visit `/easy/admin/ecommerce/dashboard`. The showroom/wholesale workspace remains at `/easy/admin`. Existing product, inventory, employee and wholesale routes remain available to their original users.
 
 ## Navigation
 

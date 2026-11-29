@@ -88,14 +88,15 @@ try {
   await visit('/login', 'Customer sign in');
   await visit('/signup', 'Create your customer account');
   await visit('/verify-email', 'Verify');
-  await visit('/admin/login', 'Admin sign in');
+  await visit('/easy/admin', 'Admin sign in');
+  assert.equal(await evaluate('location.pathname'), '/easy/admin/login');
   await visit('/showroom/login', 'Showroom sign in');
-  await visit('/admin/products', 'Admin sign in');
-  assert.equal(await evaluate('location.pathname'), '/admin/login');
+  await visit('/easy/admin/products', 'Admin sign in');
+  assert.equal(await evaluate('location.pathname'), '/easy/admin/login');
   await visit('/showroom/stock', 'Showroom sign in');
   assert.equal(await evaluate('location.pathname'), '/showroom/login');
   await visit('/products', 'Admin sign in');
-  await visit('/admin/login', 'Admin sign in');
+  await visit('/easy/admin/login', 'Admin sign in');
   await evaluate(`localStorage.setItem('refresh_token', 'previous-session');
     for (const input of document.querySelectorAll('form input')) {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, input.type === 'password' ? 'wrong-password' : 'wrong-user');
@@ -110,7 +111,7 @@ try {
   assert.equal(refreshRequests, 0, 'Failed login must not refresh an existing session');
   const adminToken = `x.${Buffer.from(JSON.stringify({ user_id: 1, role: 'admin', full_name: 'Test Admin' })).toString('base64url')}.x`;
   await evaluate(`localStorage.setItem('access_token', ${JSON.stringify(adminToken)})`);
-  await visit('/admin/customers', 'Create test customer');
+  await visit('/easy/admin/customers', 'Create test customer');
   await evaluate(`Array.from(document.querySelectorAll('button')).find(button => button.textContent === 'Create test customer').click()`);
   await evaluate(`for (const [index, input] of Array.from(document.querySelectorAll('[role="dialog"] input')).entries()) {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, ['Demo Buyer', 'demo@example.test', 'Copper#Lake$947'][index]);
@@ -187,11 +188,11 @@ try {
   assert.equal(savedOrder?.invoice, '8');
   assert.equal(savedOrder?.quantity, '2');
   for (let attempt = 0; attempt < 50; attempt++) {
-    if (await evaluate(`document.querySelector('[aria-label="All Facebook order totals"]').textContent.includes('2,994.50')`)) break;
+    if (await evaluate(`document.querySelector('[aria-label="Totals for selected order dates"]').textContent.includes('2,994.50')`)) break;
     await new Promise(resolve => setTimeout(resolve, 100));
   }
-  assert.ok(await evaluate(`document.querySelector('[aria-label="All Facebook order totals"]').textContent.includes('2,994.50')`));
-  assert.ok(await evaluate(`document.querySelector('[aria-label="All Facebook order totals"]').textContent.includes('2,844.50')`));
+  assert.ok(await evaluate(`document.querySelector('[aria-label="Totals for selected order dates"]').textContent.includes('2,994.50')`));
+  assert.ok(await evaluate(`document.querySelector('[aria-label="Totals for selected order dates"]').textContent.includes('2,844.50')`));
   assert.deepEqual(exceptions, []);
   console.log('PASS: portal routes, legacy redirects, CSP rendering, login-refresh isolation and Facebook order image intake. External API requests were mocked.');
 } finally {

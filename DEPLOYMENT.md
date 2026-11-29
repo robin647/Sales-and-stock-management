@@ -109,7 +109,7 @@ No barcode web service, subscription or new backend endpoint is required. Codes 
 
 ### Customer directory
 
-Admin sidebar **Customers** opens `/admin/customers`. The directory supports name/email/phone search, account status and order filters, pagination, account/contact information, delivered product spend and complete paginated order details. Password hashes and permission data are not returned.
+Admin sidebar **Customers** opens `/easy/admin/customers`. The directory supports name/email/phone search, account status and order filters, pagination, account/contact information, delivered product spend and complete paginated order details. Password hashes and permission data are not returned.
 
 Deploy the backend before the frontend so `shop.0003_alter_order_customer` is applied automatically by startup. The migration changes the order/customer relation to nullable `SET_NULL`: deleting a customer removes their account and revokes existing refresh tokens, while existing orders, recipient/contact/address snapshots, order items and payment references remain available in Online orders. Deleting an account does not cancel/refund orders or restore reserved stock. The confirmation dialog requires typing `DELETE` and shows any ongoing order count. Only customer accounts can be deleted through this endpoint; staff/admin accounts are excluded. A newly registered account with the same phone number does not inherit the deleted account's orders.
 

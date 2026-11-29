@@ -264,7 +264,7 @@ export default function Storefront() {
                 <Link to="/account/profile" onClick={close}>Profile</Link>
                 {user.role === "customer" && <Link to="/account/change-password" onClick={close}>Change password</Link>}
                 {user.role === "showroom_user" && <Link to="/showroom/change-password" onClick={close}>Change password</Link>}
-                {user.role === "admin" && <Link to="/admin/dashboard" onClick={close}>Admin</Link>}
+                {user.role === "admin" && <Link to="/easy/admin/dashboard" onClick={close}>Admin</Link>}
                 <button type="button" onClick={() => { close(); logout(); }}>Sign out</button>
               </> : <>
                 <Link to="/login" onClick={close}>Sign in</Link>
@@ -400,7 +400,7 @@ export default function Storefront() {
         </nav>
         <StorePolicyLinks />
         <nav aria-label="Staff links">
-          <h2>Staff portals</h2><Link to="/admin/login">Admin sign in</Link><Link to="/showroom/login">Showroom sign in</Link>
+          <h2>Staff portals</h2><Link to="/easy/admin/login">Admin sign in</Link><Link to="/showroom/login">Showroom sign in</Link>
         </nav>
         <p className="premium-copyright">© {new Date().getFullYear()} Mahir Sherwani</p>
       </footer>
