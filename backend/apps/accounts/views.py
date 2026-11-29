@@ -110,8 +110,8 @@ class ChangePasswordView(APIView):
     throttle_scope = "password_change"
 
     def post(self, request):
-        if request.user.role != User.Role.SHOWROOM_USER:
-            raise PermissionDenied("Password change is available from showroom accounts only.")
+        if request.user.role not in (User.Role.SHOWROOM_USER, User.Role.CUSTOMER):
+            raise PermissionDenied("Password change is available for customer and showroom accounts.")
         serializer = ChangePasswordSerializer(data=request.data, context={"request": request})
         serializer.is_valid(raise_exception=True)
         serializer.save()

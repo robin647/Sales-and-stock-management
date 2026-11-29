@@ -19,6 +19,7 @@ const Products = lazy(() => import("./pages/admin/Products.jsx"));
 const CommerceManagement = lazy(() => import("./pages/admin/CommerceManagement.jsx"));
 const Customers = lazy(() => import("./pages/admin/Customers.jsx"));
 const ShopAccount = lazy(() => import("./pages/ShopAccount.jsx"));
+const CustomerAccountSettings = lazy(() => import("./pages/CustomerAccountSettings.jsx"));
 const Showrooms = lazy(() => import("./pages/admin/Showrooms.jsx"));
 const StockAdjustments = lazy(() => import("./pages/admin/StockAdjustments.jsx"));
 const WholesaleParties = lazy(() => import("./pages/admin/WholesaleParties.jsx"));
@@ -55,7 +56,7 @@ export default function App() {
   const { isAdmin } = useAuth();
   const { pathname } = useLocation();
   const moderatorPage = /^\/moderator(?:\/|$)/i.test(pathname);
-  const standalonePage = /^\/(?:login|signup|verify-email|checkout|my-orders|support|pages\/[^/]+|admin\/login|showroom\/login|moderator(?:\/login)?)\/?$/i.test(pathname);
+  const standalonePage = /^\/(?:login|signup|verify-email|checkout|my-orders|account\/(?:profile|change-password)|support|pages\/[^/]+|admin\/login|showroom\/login|moderator(?:\/login)?)\/?$/i.test(pathname);
 
   useEffect(() => {
     const preventWheelChange = (event) => {
@@ -79,6 +80,8 @@ export default function App() {
       <Route path="/verify-email" element={<VerifyEmail />} />
       <Route path="/checkout" element={<ShopAccount />} />
       <Route path="/my-orders" element={<ShopAccount />} />
+      <Route path="/account/profile" element={<CustomerAccountSettings />} />
+      <Route path="/account/change-password" element={<CustomerAccountSettings changePassword />} />
       <Route path="/support" element={<CustomerSupport />} />
       <Route path="/pages/:slug" element={<StorePage />} />
       <Route path="/admin/login" element={<Login portal="admin" />} />

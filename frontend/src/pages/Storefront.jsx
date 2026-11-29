@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { onlineProductApi, shopApi } from "../api/endpoints";
 import { useAuth } from "../context/AuthContext.jsx";
 import ThemeSelect from "../components/ThemeSelect.jsx";
+import HeaderDropdown from "../components/HeaderDropdown.jsx";
 import "./storefront.css";
 import { useStoreLocale } from "../context/StoreLocaleContext";
 import { StorePolicyLinks, StorePreferencesBar, StorePublishedContent, StoreSeo } from "../components/StoreExperience";
@@ -229,6 +230,12 @@ export default function Storefront() {
             <span className="brand-mark" aria-hidden="true">M</span><span>MAHIR <i>SHERWANI</i></span>
           </Link>
           <div className="premium-header-browse">
+            <nav className="premium-nav" aria-label="Main navigation">
+              <a href="#edits">Categories</a>
+              <a href="#collection" onClick={() => browse()}>Collection</a>
+              <a href="#offers">Offers</a>
+              <a href="#story">Our story</a>
+            </nav>
             <form className="premium-search" role="search" onSubmit={event => {
               event.preventDefault();
               searchInputRef.current?.blur();
@@ -239,23 +246,31 @@ export default function Storefront() {
                 value={query} onChange={event => { setQuery(event.target.value); setCategory("All styles"); setOffersOnly(false); }} />
               <button type="submit" aria-label="Search"><span className="store-search-icon" aria-hidden="true" /></button>
             </form>
-            <nav className="premium-nav" aria-label="Main navigation">
-              <a href="#edits">Categories</a>
-              <a href="#collection" onClick={() => browse()}>Collection</a>
-              <a href="#offers">Offers</a>
-              <a href="#story">Our story</a>
-            </nav>
           </div>
           <div className="premium-header-actions">
-            <ThemeSelect />
-            {user ? <button className="premium-account" type="button" onClick={() => { logout(); window.location.reload(); }}>Sign out</button>
-              : <Link className="premium-account" to="/login">Sign in</Link>}
-            {user?.role === "customer" && <Link className="premium-account" to="/my-orders">My orders</Link>}
-            {user?.role === "admin" && <Link className="premium-account" to="/admin/dashboard">Admin</Link>}
+            <Link className="premium-account" to="/my-orders">My orders</Link>
             <button className="premium-bag" type="button" aria-label={"Open bag, " + cartCount + " items"} onClick={() => setCartOpen(true)}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M5 8h14l1 13H4L5 8Z" /><path d="M9 8V6a3 3 0 0 1 6 0v2" /></svg>
               <span>{cartCount}</span>
             </button>
+            <ThemeSelect />
+            <HeaderDropdown label="Account" icon={
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
+                <circle cx="12" cy="8" r="3.5" />
+                <path d="M5 21v-2a7 7 0 0 1 14 0v2" />
+              </svg>
+            }>
+              {close => user ? <>
+                <Link to="/account/profile" onClick={close}>Profile</Link>
+                {user.role === "customer" && <Link to="/account/change-password" onClick={close}>Change password</Link>}
+                {user.role === "showroom_user" && <Link to="/showroom/change-password" onClick={close}>Change password</Link>}
+                {user.role === "admin" && <Link to="/admin/dashboard" onClick={close}>Admin</Link>}
+                <button type="button" onClick={() => { close(); logout(); }}>Sign out</button>
+              </> : <>
+                <Link to="/login" onClick={close}>Sign in</Link>
+                <Link to="/signup" onClick={close}>Create account</Link>
+              </>}
+            </HeaderDropdown>
           </div>
         </div>
       </header>

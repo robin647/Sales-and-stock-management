@@ -2,8 +2,8 @@
 @tailwind components;
 @tailwind utilities;
 
-.theme-control { position: relative; flex: none; }
-.theme-control summary {
+.header-dropdown { position: relative; flex: none; }
+.header-dropdown summary {
   display: grid;
   place-items: center;
   inline-size: 2.25rem;
@@ -17,10 +17,10 @@
   font-size: 1.15rem;
   line-height: 1;
 }
-.theme-control summary::-webkit-details-marker { display: none; }
-.theme-control[open] { z-index: 2; }
-.theme-control:not([open]) .theme-options { display: none; }
-.theme-options {
+.header-dropdown summary::-webkit-details-marker { display: none; }
+.header-dropdown[open] { z-index: 2; }
+.header-dropdown:not([open]) .header-dropdown-options { display: none; }
+.header-dropdown-options {
   position: absolute;
   inset-block-start: calc(100% + .35rem);
   inset-inline-end: 0;
@@ -34,23 +34,23 @@
   color: var(--store-ink, var(--text));
   box-shadow: var(--shadow-sm);
 }
-.theme-options button {
+.header-dropdown-options :is(button, a) {
   padding: .4rem .65rem;
   border-radius: 5px;
   text-align: start;
   font-size: .8rem;
 }
-.theme-options button:hover,
-.theme-options button[aria-pressed="true"] {
+.header-dropdown-options :is(button, a):hover,
+.header-dropdown-options :is(button, a)[aria-pressed="true"] {
   background: var(--store-field, var(--surface-soft));
   color: var(--store-brand, var(--brand));
 }
-.theme-options button[aria-pressed="true"] { font-weight: 700; }
-.theme-control-floating .theme-options {
+.header-dropdown-options :is(button, a)[aria-pressed="true"] { font-weight: 700; }
+.header-dropdown-floating .header-dropdown-options {
   inset-block: auto calc(100% + .35rem);
   inset-inline: 0 auto;
 }
-.theme-control-floating {
+.header-dropdown-floating {
   position: fixed;
   inset-inline-start: max(.8rem, env(safe-area-inset-left));
   inset-block-end: max(.8rem, env(safe-area-inset-bottom));

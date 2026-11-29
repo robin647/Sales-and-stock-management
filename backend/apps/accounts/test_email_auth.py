@@ -148,6 +148,23 @@ class EmailAuthTests(TestCase):
         self.assertIn("refresh", response.data)
         self.assertEqual(self.client.post(endpoint, payload, format="json").status_code, 400)
 
+    def test_customer_can_change_own_password_and_old_refresh_is_revoked(self):
+        user = User.objects.create_user("password-customer", email=self.email, role="customer",
+                                        password=self.password, email_verified=True)
+        refresh = RefreshToken.for_user(user)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {refresh.access_token}")
+        new_password = "Different-Maple-Orbit#619"
+        response = self.client.post(reverse("showroom-password-change"), {
+            "current_password": self.password,
+            "new_password": new_password,
+            "confirm_password": new_password,
+        }, format="json")
+        self.assertEqual(response.status_code, 200, response.data)
+        user.refresh_from_db()
+        self.assertTrue(user.check_password(new_password))
+        self.client.credentials()
+        self.assertEqual(self.client.post(reverse("token_refresh"), {"refresh": str(refresh)}, format="json").status_code, 401)
+
     def test_verified_customer_logs_in_with_email_not_phone(self):
         self.request(); self.signup(phone_number="01712345678")
         response = self.client.post(reverse("customer-login"), {"email": "CUSTOMER@example.com", "password": self.password}, format="json")

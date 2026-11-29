@@ -14,7 +14,7 @@ function getErrorMessage(error) {
   return messages.join(" ") || response?.detail || "Password could not be changed. Please check the fields.";
 }
 
-export default function ChangePassword() {
+export default function ChangePassword({ customer = false }) {
   const navigate = useNavigate();
   const { logout } = useAuth();
   const [form, setForm] = useState({ current_password: "", new_password: "", confirm_password: "" });
@@ -33,7 +33,7 @@ export default function ChangePassword() {
     try {
       await authApi.changePassword(form);
       logout();
-      navigate("/showroom/login", { replace: true, state: { passwordChanged: true } });
+      navigate(customer ? "/login" : "/showroom/login", { replace: true, state: { passwordChanged: true } });
     } catch (requestError) {
       setError(getErrorMessage(requestError));
     } finally {
@@ -45,7 +45,9 @@ export default function ChangePassword() {
     <section className="max-w-xl space-y-5">
       <div>
         <h1 className="text-lg font-semibold">Change password</h1>
-        <p className="mt-1 text-sm text-gray-500">Change the password for your showroom login. Your showroom name and username cannot be changed here.</p>
+        <p className="mt-1 text-sm text-gray-500">{customer
+          ? "Update the password for your customer account."
+          : "Change the password for your showroom login. Your showroom name and username cannot be changed here."}</p>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4 rounded-2xl border border-gray-100 bg-white p-5">
