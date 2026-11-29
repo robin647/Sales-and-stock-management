@@ -178,7 +178,12 @@ The first check verifies required settings are present; only the last command
 tests Google credentials and sends a real email. If Render Free has no shell,
 run the check locally with the same private backend settings; deployment runs
 the migrations through the existing startup command. Finally, test `/signup`
-with an email you control, check Inbox/Spam, and use the code within one minute.
+with an email you control, then sign out and request a sign-in code from the
+customer login page. Check Inbox/Spam and use each code within one minute.
+If delivery fails, look for `Customer verification email failed` in Render logs.
+An OAuth refresh HTTP 400 or 401 calls for checking the OAuth client and
+reauthorizing the sender. A Gmail send HTTP 403 calls for checking API enablement
+and the `gmail.send` permission.
 An expired code needs a resend. Missing credentials or delivery failure produces
 a safe error and never creates an unverified customer account.
 

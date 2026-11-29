@@ -4,6 +4,7 @@ import re
 from datetime import timedelta
 from io import BytesIO
 from unittest.mock import patch, MagicMock
+from urllib.error import HTTPError
 from uuid import uuid4
 from django.core import mail
 from django.core.cache import cache
@@ -15,7 +16,7 @@ from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 from apps.shop.models import Order
 from .models import User, EmailVerification, OtpSendBudget
-from .email_backend import GmailApiEmailBackend
+from .email_backend import GmailApiEmailBackend, GmailDeliveryError
 
 
 @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
@@ -116,10 +117,36 @@ class EmailAuthTests(TestCase):
         self.assertFalse(EmailVerification.objects.get().ready)
         self.assertFalse(User.objects.exists())
 
+    @override_settings(
+        EMAIL_BACKEND="apps.accounts.email_backend.GmailApiEmailBackend",
+        GMAIL_REFRESH_TOKEN="",
+    )
+    def test_missing_gmail_setup_does_not_use_otp_budget(self):
+        with patch("apps.accounts.email_verification.send_mail") as send:
+            response = self.request()
+        self.assertEqual(response.status_code, 503)
+        self.assertNotIn("GMAIL_REFRESH_TOKEN", str(response.data))
+        send.assert_not_called()
+        self.assertFalse(OtpSendBudget.objects.exists())
+        self.assertFalse(EmailVerification.objects.exists())
+
     def test_normalization_and_optional_contact_phone(self):
         self.assertEqual(self.request(" Customer@Example.COM ").status_code, 200)
         self.assertEqual(self.signup(email="CUSTOMER@example.com").status_code, 201)
         self.assertTrue(User.objects.filter(email=self.email, phone_number="").exists())
+
+    def test_verified_customer_can_sign_in_with_emailed_code_once(self):
+        User.objects.create_user("otp-customer", email=self.email, role="customer", email_verified=True)
+        response = self.request(purpose="login")
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertIn("sign-in code", mail.outbox[-1].subject)
+        payload = {"email": self.email, "otp": self.code()}
+        endpoint = reverse("customer-otp-login")
+        response = self.client.post(endpoint, payload, format="json")
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertIn("access", response.data)
+        self.assertIn("refresh", response.data)
+        self.assertEqual(self.client.post(endpoint, payload, format="json").status_code, 400)
 
     def test_verified_customer_logs_in_with_email_not_phone(self):
         self.request(); self.signup(phone_number="01712345678")
@@ -169,6 +196,14 @@ class EmailAuthTests(TestCase):
 
 @override_settings(GMAIL_CLIENT_ID="test-client", GMAIL_CLIENT_SECRET="test-secret", GMAIL_REFRESH_TOKEN="test-refresh", EMAIL_TIMEOUT=5)
 class GmailTransportTests(SimpleTestCase):
+    def test_oauth_rejection_has_safe_diagnostic(self):
+        message = EmailMessage("Test", "Body", "sender@example.com", ["to@example.com"])
+        error = HTTPError("https://oauth2.googleapis.com/token", 400, "private data", {}, BytesIO())
+        with patch("apps.accounts.email_backend.urlopen", side_effect=error):
+            with self.assertRaisesRegex(GmailDeliveryError, "OAuth refresh returned HTTP 400") as exc:
+                GmailApiEmailBackend().send_messages([message])
+        self.assertNotIn("private data", str(exc.exception))
+
     def test_mail_is_mime_encoded_and_sent_over_https(self):
         token = MagicMock(); token.__enter__.return_value = BytesIO(b'{"access_token":"test-access"}')
         sent = MagicMock(); sent.__enter__.return_value = BytesIO(b'{"id":"message-id"}')

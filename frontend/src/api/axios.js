@@ -12,7 +12,7 @@ const API_URL = /\/api$/i.test(configuredBaseUrl)
   : `${configuredBaseUrl}/api`;
 
 const api = axios.create({ baseURL: API_URL });
-const isLoginRequest = (url = "") => /^(?:\/auth\/(?:login\/(?:showroom\/)?|customer\/login\/|refresh\/)|\/moderator\/login\/)$/.test(url);
+const isLoginRequest = (url = "") => /^(?:\/auth\/(?:login\/(?:showroom\/)?|customer\/login\/|refresh\/)|\/moderator\/login\/|\/accounts\/email-otp\/(?:request|login)\/)$/.test(url);
 
 function signInAgain() {
   const { pathname, search } = window.location;

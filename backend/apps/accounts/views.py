@@ -53,6 +53,7 @@ class CustomerSignupView(generics.CreateAPIView):
 
 
 class EmailOtpRequestView(APIView):
+    authentication_classes = []
     permission_classes = [permissions.AllowAny]
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "email_otp_request"
@@ -86,6 +87,21 @@ class CustomerLoginView(TokenViewBase):
         serializer = CustomerTokenSerializer(data=request.data, context={"request": request})
         serializer.is_valid(raise_exception=True)
         return Response(serializer.validated_data)
+
+
+class CustomerOtpLoginView(TokenViewBase):
+    serializer_class = EmailOtpVerifySerializer
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "email_otp_verify"
+
+    def post(self, request):
+        from .email_verification import consume_code
+
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = consume_code(email=serializer.validated_data["email"], purpose="login", code=serializer.validated_data["otp"])
+        refresh = CustomTokenObtainPairSerializer.get_token(user)
+        return Response({"refresh": str(refresh), "access": str(refresh.access_token)})
 
 
 class ChangePasswordView(APIView):

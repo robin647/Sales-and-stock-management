@@ -43,7 +43,7 @@ class User(AbstractUser):
 
 class EmailVerification(models.Model):
     email = models.EmailField(unique=True)
-    purpose = models.CharField(max_length=10, choices=[("signup", "Signup"), ("verify", "Existing account")])
+    purpose = models.CharField(max_length=10, choices=[("signup", "Signup"), ("verify", "Existing account"), ("login", "Customer login")])
     nonce = models.CharField(max_length=64)
     code_hash = models.CharField(max_length=64)
     expires_at = models.DateTimeField()

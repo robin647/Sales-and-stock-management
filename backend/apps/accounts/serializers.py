@@ -155,7 +155,7 @@ class ShowroomUserCreateSerializer(serializers.ModelSerializer):
 
 class EmailOtpRequestSerializer(serializers.Serializer):
     email = serializers.EmailField()
-    purpose = serializers.ChoiceField(choices=["signup", "verify"], default="signup")
+    purpose = serializers.ChoiceField(choices=["signup", "verify", "login"], default="signup")
 
     def validate_email(self, value):
         from .email_verification import normalize_email

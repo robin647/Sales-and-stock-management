@@ -8,6 +8,7 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare, salted_hmac
 from rest_framework.exceptions import APIException, ValidationError, Throttled
+from .email_backend import GmailDeliveryError, missing_gmail_settings
 from .models import User, EmailVerification, OtpSendBudget
 
 logger = logging.getLogger(__name__)
@@ -40,10 +41,35 @@ def eligible(email, purpose):
             raise ValidationError({"email": "This email is already verified. Sign in with your email and password."})
 
 
+def login_customer(email, *, lock=False):
+    users = User.objects.filter(email__iexact=email, role=User.Role.CUSTOMER)
+    if lock:
+        users = users.select_for_update()
+    matches = list(users[:2])
+    if len(matches) == 1 and matches[0].email_verified and matches[0].is_active:
+        return matches[0]
+    return None
+
+
+def code_response(purpose, expires):
+    detail = (
+        "If an eligible customer account uses this email, a sign-in code will arrive shortly."
+        if purpose == "login" else "A six-digit verification code has been sent to your email."
+    )
+    return {"detail": detail, "expires_at": expires, "expires_in": TTL, "resend_after": TTL}
+
+
 def request_code(email, purpose):
     email = normalize_email(email)
     eligible(email, purpose)
     now = timezone.now()
+    if purpose == "login" and not login_customer(email):
+        return code_response(purpose, now + timedelta(seconds=TTL))
+    if settings.EMAIL_BACKEND == "apps.accounts.email_backend.GmailApiEmailBackend":
+        missing = missing_gmail_settings()
+        if missing:
+            logger.warning("Customer verification email failed: missing Gmail settings %s", ", ".join(missing))
+            raise EmailUnavailable()
     nonce = secrets.token_hex(16)
     code = f"{secrets.randbelow(1_000_000):06d}"
     digest = code_digest(email, purpose, nonce, code)
@@ -72,16 +98,18 @@ def request_code(email, purpose):
         row.sent_count += 1
         row.save()
     try:
-        sent = send_mail("Your Mahir Sherwani verification code", f"Your verification code is {code}.\n\nIt is valid for 1 minute and can be used once. Never share it with anyone.\nIf you did not request this code, ignore this email.", settings.DEFAULT_FROM_EMAIL, [email], fail_silently=False)
+        label = "sign-in code" if purpose == "login" else "verification code"
+        sent = send_mail(f"Your Mahir Sherwani {label}", f"Your {label} is {code}.\n\nIt is valid for 1 minute and can be used once. Never share it with anyone.\nIf you did not request this code, ignore this email.", settings.DEFAULT_FROM_EMAIL, [email], fail_silently=False)
         if sent != 1:
             raise RuntimeError("Email transport did not accept the message")
     except Exception as error:
-        logger.warning("Customer verification email failed: %s", type(error).__name__)
+        reason = str(error) if isinstance(error, GmailDeliveryError) else type(error).__name__
+        logger.warning("Customer verification email failed: %s", reason)
         EmailVerification.objects.filter(pk=row.pk, nonce=nonce).update(ready=False)
         raise EmailUnavailable() from None
     expires = timezone.now() + timedelta(seconds=TTL)
     EmailVerification.objects.filter(pk=row.pk, nonce=nonce).update(ready=True, sent_at=timezone.now(), expires_at=expires)
-    return {"detail": "A six-digit verification code has been sent to your email.", "expires_at": expires, "expires_in": TTL, "resend_after": TTL}
+    return code_response(purpose, expires)
 
 
 def consume_code(*, email, purpose, code, signup=None):
@@ -107,10 +135,14 @@ def consume_code(*, email, purpose, code, signup=None):
                 user = User.objects.create_user(username="customer-" + uuid4().hex, email=email,
                     password=signup["password"], first_name=first, last_name=last,
                     phone_number=signup.get("phone_number", ""), role="customer", email_verified=True)
-            else:
+            elif purpose == "verify":
                 user = User.objects.get(email__iexact=email, role="customer", is_active=True)
                 user.email_verified = True
                 user.save(update_fields=["email_verified"])
+            else:
+                user = login_customer(email, lock=True)
+                if user is None:
+                    error = "A sign-in code cannot be used for this account. Request a new code or contact the store."
             row.consumed = True
             row.save(update_fields=["consumed"])
     # Raise after committing the attempt counter, not from inside the atomic block.

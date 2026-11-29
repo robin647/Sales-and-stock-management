@@ -61,6 +61,11 @@ export function AuthProvider({ children }) {
     return saveSession(data);
   }
 
+  async function loginCustomerWithOtp(email, otp) {
+    const { data } = await authApi.loginWithEmailOtp(email, otp);
+    return saveSession(data);
+  }
+
   async function loginShowroom(username, password) {
     const { data } = await authApi.showroomLogin(username, password);
     return saveSession(data);
@@ -87,7 +92,7 @@ export function AuthProvider({ children }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, loading, login, loginShowroom, loginModerator, loginCustomer, logout, isAdmin: user?.role === "admin" }}
+      value={{ user, loading, login, loginShowroom, loginModerator, loginCustomer, loginCustomerWithOtp, logout, isAdmin: user?.role === "admin" }}
     >
       {children}
     </AuthContext.Provider>
