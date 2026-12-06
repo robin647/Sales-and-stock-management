@@ -18,6 +18,7 @@ urlpatterns = [
     path("api/moderator/", include("apps.moderator.urls")),
     path("api/auth/refresh/", TokenRefreshView.as_view(), name="token_refresh"),
     path("api/accounts/", include("apps.accounts.urls")),
+    path("api/main-admin/", include("apps.main_admin.urls")),
     path("api/showrooms/", include("apps.showrooms.urls")),
     path("api/products/", include("apps.products.urls")),
     path("api/shop/", include("apps.shop.urls")),

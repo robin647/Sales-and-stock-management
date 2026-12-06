@@ -51,7 +51,10 @@ class RequestGuardMiddleware:
         if settings.REQUEST_GUARD_ENABLED and request.method != "OPTIONS":
             identity = hashlib.sha256(client_ip(request).encode()).hexdigest()
             policies = [("all", settings.REQUESTS_PER_MINUTE)]
-            if request.method == "POST" and (request.path.startswith("/api/auth/") or request.path in ("/admin/login/", "/api/moderator/login/")):
+            if request.method == "POST" and (
+                request.path.startswith("/api/auth/")
+                or request.path in ("/admin/login/", "/api/moderator/login/", "/api/main-admin/login/")
+            ):
                 policies.append(("auth", settings.AUTH_REQUESTS_PER_MINUTE))
             window = int(time.time()) // 60
             cache = caches["security"]

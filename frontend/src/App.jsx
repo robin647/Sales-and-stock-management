@@ -7,6 +7,7 @@ import ProtectedRoute from "./routes/ProtectedRoute.jsx";
 import { legacyAdminPaths } from "./routes/paths";
 const VerifyEmail = lazy(() => import("./pages/VerifyEmail.jsx"));
 const Login = lazy(() => import("./pages/Login.jsx"));
+const MainAdmin = lazy(() => import("./pages/main-admin/MainAdmin.jsx"));
 const ModeratorWorkspace = lazy(() => import("./pages/moderator/Workspace.jsx"));
 const Storefront = lazy(() => import("./pages/Storefront.jsx"));
 const CustomerSignup = lazy(() => import("./pages/CustomerSignup.jsx"));
@@ -56,6 +57,7 @@ export default function App() {
   const { isAdmin } = useAuth();
   const { pathname } = useLocation();
   const moderatorPage = /^\/moderator(?:\/|$)/i.test(pathname);
+  const mainAdminPage = /^\/admin(?:\/|$)/i.test(pathname);
   const standalonePage = /^\/(?:login|signup|verify-email|checkout|my-orders|account\/(?:profile|change-password)|support|pages\/[^/]+|easy\/admin\/login|showroom\/login|moderator(?:\/login)?)\/?$/i.test(pathname);
 
   useEffect(() => {
@@ -84,6 +86,7 @@ export default function App() {
       <Route path="/account/change-password" element={<CustomerAccountSettings changePassword />} />
       <Route path="/support" element={<CustomerSupport />} />
       <Route path="/pages/:slug" element={<StorePage />} />
+      <Route path="/admin/*" element={<MainAdmin />} />
       <Route path="/easy/admin/login" element={<Login portal="admin" />} />
       <Route path="/easy/admin" element={<Navigate to="/easy/admin/dashboard" replace />} />
       <Route path="/easy/admin/moderator-management/*" element={<ProtectedRoute requireAdmin><Layout><ModeratorWorkspace admin /></Layout></ProtectedRoute>} />
@@ -110,8 +113,8 @@ export default function App() {
     </Routes>
     </Suspense>
     {standalonePage && <ThemeSelect floating />}
-    {isAdmin && !moderatorPage && <AIAssistantButton />}
-    {!moderatorPage && <WhatsAppButton />}
+    {isAdmin && !moderatorPage && !mainAdminPage && <AIAssistantButton />}
+    {!moderatorPage && !mainAdminPage && <WhatsAppButton />}
     </>
   );
 }

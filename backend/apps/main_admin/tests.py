@@ -1,0 +1,127 @@
+from io import StringIO
+from secrets import token_urlsafe
+from unittest.mock import patch
+
+from django.contrib.auth.hashers import make_password
+from django.core.cache import cache
+from django.core.management import call_command
+from django.test import override_settings
+from rest_framework.test import APITestCase
+
+from .models import Account, AuditEntry
+
+
+@override_settings(PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"])
+class MainAdminTests(APITestCase):
+    def setUp(self):
+        cache.clear()
+        self.password = token_urlsafe(24)
+        self.admin = self.account("admin", "admin")
+        self.production = self.account("production", "production")
+        self.marketing = self.account("marketing", "marketing")
+        self.other_marketing = self.account("other", "marketing")
+
+    def account(self, username, role):
+        return Account.objects.create(
+            username=username, display_name=username.title(), role=role, password=make_password(self.password),
+        )
+
+    def login(self, username):
+        self.client.credentials()
+        response = self.client.post(
+            "/api/main-admin/login/", {"username": username, "password": self.password}, format="json",
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        token = response.data["token"]
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
+        return token
+
+    def save(self, section, data, record=None, expected=None):
+        url = f"/api/main-admin/{section}/"
+        if record:
+            response = self.client.patch(f"{url}{record['id']}/", data, format="json")
+        else:
+            response = self.client.post(url, data, format="json")
+        self.assertEqual(response.status_code, expected or (200 if record else 201), response.data)
+        return response.data
+
+    def test_production_tracking_costs_and_audit(self):
+        self.login(self.production.username)
+        product = self.save("products", {"name": "Ivory Sherwani"})
+        bale = self.save("fabric-purchases", {
+            "supplier": "Textiles", "fabric": "Silk", "bale_number": "B40", "quantity": "50",
+            "rate": "100", "gst_percent": "5",
+        })
+        self.assertEqual(bale["total_cost"], "5250.00")
+        cutter = self.save("employees", {"name": "Karim", "is_cutting_master": True})
+        operator = self.save("sewing-operators", {"name": "Hasan", "piece_rate": "75"})
+        fields = {
+            "product": product["id"], "fabric_purchase": bale["id"], "fabric_used": "30", "cutting_master": cutter["id"],
+            "cut_pieces": 12, "sewing_operator": operator["id"], "sewn_pieces": 10,
+        }
+        lot = self.save("production-lots", fields)
+        self.assertEqual(lot["product_code"], product["code"])
+        self.assertEqual(lot["fabric_cost"], "3150.00")
+        self.assertEqual(lot["planned_sewing_cost"], "900.00")
+        self.assertEqual(lot["total_cost"], "3900.00")
+        self.save("production-lots", fields, expected=400)
+        self.save("production-lots", {"sewn_pieces": 13}, record=lot, expected=400)
+        self.save("fabric-purchases", {"rate": 120}, record=bale, expected=400)
+        self.save("sewing-operators", {"piece_rate": 90}, record=operator)
+        self.login(self.admin.username)
+        lot = self.save("production-lots", {"sewn_pieces": 12}, record=lot)
+        self.assertEqual(lot["sewing_rate"], "75.00")
+        self.assertEqual(lot["created_by"], "Production (Production manager)")
+        self.assertEqual(lot["updated_by"], "Admin (Main admin)")
+        self.assertTrue(AuditEntry.objects.filter(actor=self.admin, action="updated", section="production-lots").exists())
+        response = self.client.get("/api/main-admin/production-lots/", {"search": product["code"]})
+        self.assertEqual(response.data["count"], 1)
+        response = self.client.get("/api/main-admin/fabric-purchases/")
+        self.assertEqual(response.data["results"][0]["available"], "20.00")
+        summary = self.client.get("/api/main-admin/production-summary/")
+        self.assertEqual(summary.status_code, 200, summary.data)
+        self.assertEqual(summary.data["fabric_spend"], "5250.00")
+        self.assertEqual(summary.data["sewn_pieces"], 12)
+
+    def test_moderator_scope_and_session_revocation(self):
+        self.login(self.marketing.username)
+        account = self.save("accounts", {
+            "username": "MOD", "display_name": "Moderator", "role": "moderator",
+            "manager": self.other_marketing.pk, "password": self.password,
+        })
+        self.assertEqual(account["manager"], self.marketing.pk)
+        self.assertNotIn("password", account)
+        self.assertEqual(self.client.get("/api/main-admin/products/").status_code, 403)
+        self.save("accounts", {"username": "test", "display_name": "Test", "role": "admin", "password": self.password}, expected=400)
+        self.login(self.other_marketing.username)
+        self.save("accounts", {"is_active": False}, record=account, expected=404)
+        moderator_token = self.login("mod")
+        self.assertEqual(self.client.get("/api/main-admin/accounts/").status_code, 403)
+        self.assertEqual(self.client.get("/api/accounts/me/").status_code, 401)
+        self.login(self.admin.username)
+        self.save("accounts", {"is_active": False}, record=account)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {moderator_token}")
+        self.assertEqual(self.client.get("/api/main-admin/session/").status_code, 401)
+
+    def test_legacy_password_cannot_sign_in(self):
+        from django.contrib.auth import get_user_model
+
+        get_user_model().objects.create_user(username="legacy", password=self.password)
+        response = self.client.post(
+            "/api/main-admin/login/", {"username": "legacy", "password": self.password}, format="json",
+        )
+        self.assertEqual(response.status_code, 401)
+
+    def test_bootstrap_and_reset_revoke_sessions(self):
+        self.admin.delete()
+        for initial_setup in (True, False):
+            with patch(
+                "apps.main_admin.management.commands.setup_main_admin.getpass",
+                side_effect=[self.password, self.password],
+            ):
+                call_command("setup_main_admin", "owner", stdout=StringIO())
+            if initial_setup:
+                token = self.login("owner")
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
+        self.assertEqual(self.client.get("/api/main-admin/session/").status_code, 401)
+        self.assertEqual(Account.objects.filter(role=Account.Role.ADMIN).count(), 1)

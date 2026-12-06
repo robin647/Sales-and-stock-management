@@ -7,7 +7,7 @@ const defaultApiUrl = import.meta.env.PROD
   : "http://localhost:8000/api";
 const configuredBaseUrl = (configuredApiUrl || defaultApiUrl).replace(/\/+$/, "");
 
-const API_URL = /\/api$/i.test(configuredBaseUrl)
+export const API_URL = /\/api$/i.test(configuredBaseUrl)
   ? configuredBaseUrl
   : `${configuredBaseUrl}/api`;
 

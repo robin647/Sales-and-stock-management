@@ -6,6 +6,34 @@ Mahadi Zone-1, Mahadi Zone-2, Mahadi Zone-3, Mahadi Zone-4, and Mahir Sherwani.
 - **Admin** manages showrooms, products, and views reports across all showrooms.
 - **Showroom User** logs in and can only see/update their own showroom's daily stock and balance.
 
+## Main admin workspace
+
+Open `/admin` on the storefront domain, or `http://localhost:5173/admin` in local
+development. This workspace uses the `main_admin_*` tables and its own staff
+credentials. Apply the migration and create the first main admin from the project root:
+
+```powershell
+.\.venv\Scripts\python.exe backend\manage.py migrate main_admin
+.\.venv\Scripts\python.exe backend\manage.py setup_main_admin admin
+```
+
+The setup command prompts for the password. Run it again with the same username
+to reset the main admin's password and sign out its existing sessions.
+
+- In **Staff accounts**, create production, digital marketing and showroom manager
+  logins. Assign each moderator to a digital marketing manager. Marketing managers
+  can create and manage their own moderators. Showroom managers and moderators can sign in.
+- In **Employees**, mark eligible staff as cutting masters. In **Sewing operators**,
+  enter each operator's rate per piece.
+- Create a **Product** to generate its permanent tracking code. Record each bale
+  in **Fabric purchases**. Purchase cost equals quantity × unit rate plus GST.
+- In **Production lots**, select the product and bale, then enter fabric used,
+  cutting master, cut count, sewing operator and sewn count. The lot uses one bale
+  and one sewing operator. Its cost combines the allocated GST-inclusive fabric
+  cost with the cost of pieces sewn at the recorded rate. Search by product code
+  to see all lots for that product.
+- **Activity log** shows the staff account that created or updated each record.
+
 ## Sewing lots and online stock
 
 1. In **Swing Management**, link a new lot to its Main Stock product code. Record rejects against the lot, then mark QC complete to post the accepted quantity.

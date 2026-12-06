@@ -37,6 +37,7 @@ INSTALLED_APPS = [
     "django_filters",
 
     "apps.accounts",
+    "apps.main_admin",
     "apps.showrooms",
     "apps.products",
     "apps.moderator",
