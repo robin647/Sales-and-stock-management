@@ -1,4 +1,4 @@
-from django.urls import path
+from django.urls import include, path
 from rest_framework.routers import SimpleRouter
 
 from . import views
@@ -13,6 +13,7 @@ router.register("production-lots", views.Lots, basename="production-lots")
 router.register("audit", views.Audit, basename="audit")
 
 urlpatterns = [
+    path("payroll/", include("apps.main_admin.payroll")),
     path("login/", views.Login.as_view()),
     path("session/", views.SessionView.as_view()),
     path("production-summary/", views.ProductionSummary.as_view()),

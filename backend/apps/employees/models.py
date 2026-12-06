@@ -5,7 +5,7 @@ from django.core.validators import MinValueValidator
 from django.db import models
 
 
-class Employee(models.Model):
+class EmployeeFields(models.Model):
     name = models.CharField(max_length=180)
     employee_id = models.CharField(max_length=80, unique=True)
     nid_number = models.CharField(max_length=30, unique=True, null=True, blank=True)
@@ -15,27 +15,27 @@ class Employee(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        abstract = True
         ordering = ["name", "employee_id"]
 
     def __str__(self):
         return f"{self.name} ({self.employee_id})"
 
 
-class SalarySheet(models.Model):
+class SalarySheetFields(models.Model):
     month = models.DateField(unique=True, help_text="First day of the salary month")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
+        abstract = True
         ordering = ["-month"]
 
     def __str__(self):
         return self.month.strftime("%B %Y")
 
 
-class SalaryEntry(models.Model):
-    employee = models.ForeignKey(Employee, on_delete=models.PROTECT, related_name="salary_entries")
-    sheet = models.ForeignKey(SalarySheet, on_delete=models.CASCADE, related_name="entries")
+class SalaryEntryFields(models.Model):
     month = models.DateField(help_text="First day of the salary month")
     employee_name_snapshot = models.CharField(max_length=180)
     employee_id_snapshot = models.CharField(max_length=80)
@@ -58,8 +58,8 @@ class SalaryEntry(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
+        abstract = True
         ordering = ["employee__name"]
-        constraints = [models.UniqueConstraint(fields=["employee", "month"], name="unique_employee_salary_month")]
 
     @property
     def absence_deduction(self):
@@ -97,3 +97,19 @@ class SalaryEntry(models.Model):
     @staticmethod
     def days_in_month(year, month):
         return monthrange(year, month)[1]
+
+
+class Employee(EmployeeFields):
+    pass
+
+
+class SalarySheet(SalarySheetFields):
+    pass
+
+
+class SalaryEntry(SalaryEntryFields):
+    employee = models.ForeignKey(Employee, on_delete=models.PROTECT, related_name="salary_entries")
+    sheet = models.ForeignKey(SalarySheet, on_delete=models.CASCADE, related_name="entries")
+
+    class Meta(SalaryEntryFields.Meta):
+        constraints = [models.UniqueConstraint(fields=["employee", "month"], name="unique_employee_salary_month")]

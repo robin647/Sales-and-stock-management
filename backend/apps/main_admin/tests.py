@@ -1,3 +1,5 @@
+from datetime import date
+from importlib import import_module
 from io import StringIO
 from secrets import token_urlsafe
 from unittest.mock import patch
@@ -5,6 +7,7 @@ from unittest.mock import patch
 from django.contrib.auth.hashers import make_password
 from django.core.cache import cache
 from django.core.management import call_command
+from django.db import connection
 from django.test import override_settings
 from rest_framework.test import APITestCase
 
@@ -138,6 +141,67 @@ class MainAdminTests(APITestCase):
             {"username": self.production.username, "password": self.password, "role": "admin"}, format="json",
         )
         self.assertEqual(response.status_code, 401)
+
+    def test_payroll_crud_and_export_are_scoped_to_main_admin(self):
+        from apps.employees.models import Employee as LegacyEmployee
+
+        self.login(self.admin.username)
+        employee = self.save("payroll", {
+            "name": "Mahir Employee", "employee_id": "E-104", "nid_number": "5001",
+            "designation": "Tailor", "salary": "15000.00",
+        })
+        self.assertEqual(employee["created_by"], "Admin (Main admin)")
+        employee = self.save("payroll", {"designation": "Senior tailor"}, record=employee)
+        response = self.client.get("/api/main-admin/payroll/", {"search": "5001"})
+        self.assertEqual(response.data[0]["designation"], "Senior tailor")
+        self.assertFalse(LegacyEmployee.objects.filter(employee_id="E-104").exists())
+        response = self.client.post("/api/main-admin/payroll/salary-sheets/create/", {"month": "2026-12"}, format="json")
+        self.assertEqual(response.status_code, 201, response.data)
+        entry = self.save("payroll/salary-entries", {"absent_days": 1}, record=response.data[0])
+        self.assertEqual(entry["absence_amount"], "483.87")
+        response = self.client.get("/api/main-admin/payroll/salary-sheets/export/", {"month": "2026-12"})
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.content.startswith(b"PK"))
+        response = self.client.delete(f"/api/main-admin/payroll/{employee['id']}/")
+        self.assertEqual(response.status_code, 204)
+        self.assertEqual(self.client.get("/api/main-admin/payroll/").data, [])
+        self.assertTrue(AuditEntry.objects.filter(section="payroll", action="deleted").exists())
+        response = self.client.get("/api/main-admin/payroll/salary-sheets/open/", {"month": "2026-12"})
+        self.assertEqual(len(response.data), 1)
+        self.login(self.production.username)
+        self.assertEqual(self.client.get("/api/main-admin/payroll/").status_code, 403)
+
+    def test_payroll_import_preserves_history_and_source(self):
+        from django.apps import apps
+
+        from apps.employees.models import Employee, SalaryEntry, SalarySheet
+
+        from .models import PayrollEmployee, PayrollEntry
+
+        employee = Employee.objects.create(
+            id=101, name="Former Employee", employee_id="E-101", designation="Tailor",
+            salary="12000.00", is_active=False,
+        )
+        sheet = SalarySheet.objects.create(id=112, month=date(2026, 11, 1))
+        entry = SalaryEntry.objects.create(
+            id=120, employee=employee, sheet=sheet, month=sheet.month, employee_name_snapshot=employee.name,
+            employee_id_snapshot=employee.employee_id, designation_snapshot=employee.designation,
+            total_days=30, base_salary=employee.salary,
+        )
+        migration = import_module("apps.main_admin.migrations.0004_import_legacy_payroll")
+        migration.import_payroll(apps, connection.schema_editor())
+        imported = PayrollEntry.objects.get(pk=entry.pk)
+        self.assertEqual(imported.employee.created_at, employee.created_at)
+        self.assertFalse(imported.employee.is_active)
+        self.assertEqual(imported.employee_name_snapshot, employee.name)
+        self.assertEqual(imported.sheet.month, sheet.month)
+        PayrollEmployee.objects.filter(pk=employee.pk).update(name="Updated Employee")
+        employee.refresh_from_db()
+        self.assertEqual(employee.name, "Former Employee")
+        new_employee = PayrollEmployee.objects.create(
+            name="New Employee", employee_id="E-102", designation="Tailor", salary="12000.00",
+        )
+        self.assertGreater(new_employee.pk, employee.pk)
 
     def test_bootstrap_and_reset_revoke_sessions(self):
         self.admin.delete()

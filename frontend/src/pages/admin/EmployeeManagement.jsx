@@ -1,6 +1,6 @@
 import TableActionMenu from "../../components/TableActionMenu.jsx";
 import { useEffect, useState } from "react";
-import { employeeApi } from "../../api/endpoints";
+import { employeeApi as legacyEmployeeApi } from "../../api/endpoints";
 import { localDateString } from "../../utils/date";
 
 const monthNow = () => localDateString().slice(0, 7);
@@ -27,7 +27,7 @@ function payrollPreview(entry) {
     - Number(entry.other_deduction || 0);
 }
 
-export default function EmployeeManagement() {
+export default function EmployeeManagement({ employeeApi = legacyEmployeeApi, showAttribution = false }) {
   const [employees, setEmployees] = useState([]);
   const [entries, setEntries] = useState([]);
   const [history, setHistory] = useState([]);
@@ -293,10 +293,10 @@ export default function EmployeeManagement() {
         <span className="text-sm text-gray-500">{employees.length} active employee{employees.length === 1 ? "" : "s"}</span>
       </div>
       {employeesLoadError && <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800"><span>{employeesLoadError}</span><button type="button" onClick={() => refreshEmployees()} disabled={employeesLoading} className="rounded-lg border border-rose-300 px-3 py-1.5 font-semibold disabled:opacity-50">Retry</button></div>}
-      <div className="overflow-x-auto"><table className="min-w-[850px] w-full text-left text-sm"><thead className="text-xs uppercase text-gray-500"><tr>{["Employee", "Employee ID", "NID Number", "Designation", "Monthly basic salary", "Actions"].map((heading) => <th key={heading} className="px-3 py-2">{heading}</th>)}</tr></thead><tbody className="divide-y divide-gray-100">
-        {employees.map((employee) => <tr key={employee.id}><td className="px-3 py-3 font-medium">{employee.name}</td><td className="px-3 py-3">{employee.employee_id}</td><td className="px-3 py-3">{employee.nid_number || "—"}</td><td className="px-3 py-3">{employee.designation}</td><td className="px-3 py-3">{money(employee.salary)}</td><td className="px-3 py-3"><TableActionMenu><div className="flex gap-2"><button type="button" onClick={() => beginEmployeeEdit(employee)} className="rounded-lg border border-emerald-200 px-3 py-1.5 text-xs font-semibold text-emerald-800">Update</button><button type="button" disabled={busy} onClick={() => deleteEmployee(employee)} className="rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-semibold text-rose-700 disabled:opacity-50">Delete</button></div></TableActionMenu></td></tr>)}
-        {employeesLoading && <tr><td className="px-3 py-5 text-gray-500" colSpan="6">Loading employees…</td></tr>}
-        {!employeesLoading && !employeesLoadError && !employees.length && <tr><td className="px-3 py-5 text-gray-500" colSpan="6">{search ? "No matching employees found." : "No employees added yet."}</td></tr>}
+      <div className="overflow-x-auto"><table className="min-w-[850px] w-full text-left text-sm"><thead className="text-xs uppercase text-gray-500"><tr>{["Employee", "Employee ID", "NID Number", "Designation", "Monthly basic salary", ...(showAttribution ? ["Created by", "Updated by"] : []), "Actions"].map((heading) => <th key={heading} className="px-3 py-2">{heading}</th>)}</tr></thead><tbody className="divide-y divide-gray-100">
+        {employees.map((employee) => <tr key={employee.id}><td className="px-3 py-3 font-medium">{employee.name}</td><td className="px-3 py-3">{employee.employee_id}</td><td className="px-3 py-3">{employee.nid_number || "—"}</td><td className="px-3 py-3">{employee.designation}</td><td className="px-3 py-3">{money(employee.salary)}</td>{showAttribution && <><td className="px-3 py-3">{employee.created_by || "?"}</td><td className="px-3 py-3">{employee.updated_by || "?"}</td></>}<td className="px-3 py-3"><TableActionMenu><div className="flex gap-2"><button type="button" onClick={() => beginEmployeeEdit(employee)} className="rounded-lg border border-emerald-200 px-3 py-1.5 text-xs font-semibold text-emerald-800">Update</button><button type="button" disabled={busy} onClick={() => deleteEmployee(employee)} className="rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-semibold text-rose-700 disabled:opacity-50">Delete</button></div></TableActionMenu></td></tr>)}
+        {employeesLoading && <tr><td className="px-3 py-5 text-gray-500" colSpan={showAttribution ? 8 : 6}>Loading employees…</td></tr>}
+        {!employeesLoading && !employeesLoadError && !employees.length && <tr><td className="px-3 py-5 text-gray-500" colSpan={showAttribution ? 8 : 6}>{search ? "No matching employees found." : "No employees added yet."}</td></tr>}
       </tbody></table></div>
     </section>
 

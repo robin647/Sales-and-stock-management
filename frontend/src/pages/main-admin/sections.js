@@ -76,6 +76,8 @@ export const sections = {
   },
 };
 
+sections["cutting-staff"] = { ...sections.employees, title: "Cutting staff", endpoint: "employees" };
+
 export const access = {
   admin: Object.keys(sections),
   production: ["employees", "sewing-operators", "products", "fabric-purchases", "production-lots", "audit"],

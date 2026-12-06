@@ -25,7 +25,11 @@ staff accounts created in the new workspace and open their new staff area.
 - In **Staff accounts**, create production, digital marketing and showroom manager
   logins. Assign each moderator to a digital marketing manager. Marketing managers
   can create and manage their own moderators. Showroom managers and moderators can sign in.
-- In **Employees**, mark eligible staff as cutting masters. In **Sewing operators**,
+- **Employee Management** at `/admin/employees` uses the same employee and payroll
+  interface as the original panel. The payroll migration copies profiles and
+  salary history into the main admin tables. Changes made after the copy stay in
+  the workspace where they were made.
+- In **Cutting staff**, mark eligible production staff as cutting masters. In **Sewing operators**,
   enter each operator's rate per piece.
 - Create a **Product** to generate its permanent tracking code. Record each bale
   in **Fabric purchases**. Purchase cost equals quantity × unit rate plus GST.

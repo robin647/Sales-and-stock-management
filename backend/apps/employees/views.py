@@ -29,15 +29,15 @@ def parse_month(value):
     return parsed if parsed and parsed.day == 1 else None
 
 
-def create_salary_entries(sheet):
+def create_salary_entries(sheet, employee_model=Employee, entry_model=SalaryEntry):
     total_days = monthrange(sheet.month.year, sheet.month.month)[1]
-    employees = Employee.objects.filter(is_active=True)
+    employees = employee_model.objects.filter(is_active=True)
     existing_ids = set(sheet.entries.values_list("employee_id", flat=True))
     entries = []
     for employee in employees:
         if employee.pk in existing_ids:
             continue
-        entries.append(SalaryEntry(
+        entries.append(entry_model(
             employee=employee,
             sheet_id=sheet.pk,
             month=sheet.month,
@@ -101,8 +101,10 @@ class SalaryEntryViewSet(AdminOnly, viewsets.ModelViewSet):
 
 
 class SalarySheetHistoryView(AdminOnly, APIView):
+    sheet_model = SalarySheet
+
     def get(self, request):
-        sheets = SalarySheet.objects.annotate(entry_count=Count("entries")).order_by("-month")
+        sheets = self.sheet_model.objects.annotate(entry_count=Count("entries")).order_by("-month")
         return Response([
             {
                 "id": sheet.id,
@@ -116,27 +118,39 @@ class SalarySheetHistoryView(AdminOnly, APIView):
 
 
 class CreateSalarySheetView(AdminOnly, APIView):
+    sheet_model = SalarySheet
+    employee_model = Employee
+    entry_model = SalaryEntry
+    entry_serializer = SalaryEntrySerializer
+
+    def record_generation(self, request, sheet, created, entries_created):
+        pass
+
     def post(self, request):
         month_value = request.data.get("month")
         month = parse_month(month_value)
         if not month:
             raise ValidationError({"month": "Select a valid month in YYYY-MM format."})
 
-        if not SalarySheet.objects.filter(month=month).exists() and not Employee.objects.filter(is_active=True).exists():
+        if not self.sheet_model.objects.filter(month=month).exists() and not self.employee_model.objects.filter(is_active=True).exists():
             raise ValidationError({"employees": "No active employees exist. Add an active employee before creating a salary sheet."})
 
         with transaction.atomic():
-            sheet, sheet_created = SalarySheet.objects.get_or_create(month=month)
-            entries_created = create_salary_entries(sheet)
+            sheet, sheet_created = self.sheet_model.objects.select_for_update().get_or_create(month=month)
+            entries_created = create_salary_entries(sheet, self.employee_model, self.entry_model)
             if not sheet.entries.exists():
                 raise ValidationError({"employees": "No active employees are available to populate this salary sheet."})
+            self.record_generation(request, sheet, sheet_created, entries_created)
 
         entries = sheet.entries.select_related("employee").all()
         status_code = 201 if sheet_created or entries_created else 200
-        return Response(SalaryEntrySerializer(entries, many=True).data, status=status_code)
+        return Response(self.entry_serializer(entries, many=True).data, status=status_code)
 
 
 class OpenSalarySheetView(AdminOnly, APIView):
+    sheet_model = SalarySheet
+    entry_serializer = SalaryEntrySerializer
+
     def get(self, request):
         month_value = request.query_params.get("month", "")
         month = parse_month(month_value)
@@ -144,21 +158,23 @@ class OpenSalarySheetView(AdminOnly, APIView):
             raise ValidationError({"month": "Select a valid month in YYYY-MM format."})
 
         try:
-            sheet = SalarySheet.objects.get(month=month)
-        except SalarySheet.DoesNotExist as exc:
+            sheet = self.sheet_model.objects.get(month=month)
+        except self.sheet_model.DoesNotExist as exc:
             raise NotFound("No salary sheet exists for this month. Create one to begin.") from exc
 
         entries = sheet.entries.select_related("employee").all()
-        return Response(SalaryEntrySerializer(entries, many=True).data)
+        return Response(self.entry_serializer(entries, many=True).data)
 
 
 class ExportSalarySheetView(AdminOnly, APIView):
+    sheet_model = SalarySheet
+
     def get(self, request):
         month_value = request.query_params.get("month", "")
         month = parse_month(month_value)
         if not month:
             raise ValidationError({"month": "Select a valid month in YYYY-MM format."})
-        sheet = SalarySheet.objects.filter(month=month).first()
+        sheet = self.sheet_model.objects.filter(month=month).first()
         if not sheet:
             raise ValidationError({"month": "No salary sheet exists for this month."})
 

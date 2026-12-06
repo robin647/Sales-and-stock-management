@@ -30,19 +30,23 @@ export const showroomApi = {
   delete: (id) => api.delete(`/showrooms/${id}/`),
 };
 
-export const employeeApi = {
-  list: (search = "") => api.get("/employees/", { params: search ? { search } : {} }),
-  create: (data) => api.post("/employees/", data),
-  update: (id, data) => api.patch(`/employees/${id}/`, data),
-  delete: (id) => api.delete(`/employees/${id}/`),
-  salaryEntries: (month) => api.get("/employees/salary-entries/", { params: { month } }),
-  updateSalaryEntry: (id, data) => api.patch(`/employees/salary-entries/${id}/`, data),
-  deleteSalaryEntry: (id) => api.delete(`/employees/salary-entries/${id}/`),
-  salarySheets: () => api.get("/employees/salary-sheets/"),
-  openSalarySheet: (month) => api.get("/employees/salary-sheets/open/", { params: { month } }),
-  createSalarySheet: (month) => api.post("/employees/salary-sheets/create/", { month }),
-  exportSalarySheet: (month) => downloadFile("/employees/salary-sheets/export/", { month }, `salary-sheet-${month}.xlsx`),
-};
+export function createEmployeeApi(client, base) {
+  return {
+    list: (search = "") => client.get(base + "/", { params: search ? { search } : {} }),
+    create: (data) => client.post(base + "/", data),
+    update: (id, data) => client.patch(`${base}/${id}/`, data),
+    delete: (id) => client.delete(`${base}/${id}/`),
+    salaryEntries: (month) => client.get(base + "/salary-entries/", { params: { month } }),
+    updateSalaryEntry: (id, data) => client.patch(`${base}/salary-entries/${id}/`, data),
+    deleteSalaryEntry: (id) => client.delete(`${base}/salary-entries/${id}/`),
+    salarySheets: () => client.get(base + "/salary-sheets/"),
+    openSalarySheet: (month) => client.get(base + "/salary-sheets/open/", { params: { month } }),
+    createSalarySheet: (month) => client.post(base + "/salary-sheets/create/", { month }),
+    exportSalarySheet: (month) => downloadFile(base + "/salary-sheets/export/", { month }, `salary-sheet-${month}.xlsx`, client),
+  };
+}
+
+export const employeeApi = createEmployeeApi(api, "/employees");
 
 export const swingApi = {
   summary: () => api.get("/swing/summary/"),
@@ -304,8 +308,8 @@ export const assistantApi = {
   chat: (question, context = "") => api.post("/assistant/chat/", { question, context }, { timeout: 30000 }),
 };
 
-async function downloadFile(path, params, filename) {
-  const response = await api.get(path, { params, responseType: "blob" });
+async function downloadFile(path, params, filename, client = api) {
+  const response = await client.get(path, { params, responseType: "blob" });
   const url = window.URL.createObjectURL(new Blob([response.data]));
   const link = document.createElement("a");
   link.href = url;

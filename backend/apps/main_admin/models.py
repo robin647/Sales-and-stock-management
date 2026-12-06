@@ -5,6 +5,8 @@ from django.core.validators import MinValueValidator, MaxValueValidator
 from django.db import models
 from django.utils import timezone
 
+from apps.employees.models import EmployeeFields, SalaryEntryFields, SalarySheetFields
+
 
 def money(value):
     return value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
@@ -146,3 +148,22 @@ class AuditEntry(models.Model):
 
     class Meta:
         ordering = ["-id"]
+
+
+class PayrollEmployee(EmployeeFields):
+    created_by = models.ForeignKey(Account, null=True, editable=False, on_delete=models.PROTECT, related_name="+")
+    updated_by = models.ForeignKey(Account, null=True, editable=False, on_delete=models.PROTECT, related_name="+")
+
+
+class PayrollSheet(SalarySheetFields):
+    pass
+
+
+class PayrollEntry(SalaryEntryFields):
+    employee = models.ForeignKey(PayrollEmployee, on_delete=models.PROTECT, related_name="salary_entries")
+    sheet = models.ForeignKey(PayrollSheet, on_delete=models.CASCADE, related_name="entries")
+
+    class Meta(SalaryEntryFields.Meta):
+        constraints = [
+            models.UniqueConstraint(fields=["employee", "month"], name="main_admin_employee_payroll_month"),
+        ]

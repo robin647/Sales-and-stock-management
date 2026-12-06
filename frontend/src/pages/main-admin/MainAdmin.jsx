@@ -1,8 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, Navigate, Route, Routes, useNavigate } from "react-router-dom";
+import EmployeeManagement from "../admin/EmployeeManagement";
+import ThemeSelect from "../../components/ThemeSelect";
+import { createEmployeeApi } from "../../api/endpoints";
 import { clearPortalSession, portalApi as api, portalPaths, portalToken, signInToPortal } from "./portal";
 import { access, roles, sections } from "./sections";
 import "./main-admin.css";
+
+const payrollApi = createEmployeeApi(api, "/payroll");
 
 const money = new Intl.NumberFormat("en-BD", { style: "currency", currency: "BDT" });
 const dateTime = new Intl.DateTimeFormat("en-BD", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Dhaka" });
@@ -118,6 +123,7 @@ function Relation({ field, target, value, change, optional }) {
 
 function Editor({ section, record, account, close, saved }) {
   const config = sections[section];
+  const endpoint = config.endpoint || section;
   const [values, setValues] = useState(() => Object.fromEntries(config.fields.map(([key, , type, initial]) => [
     key, record?.[key] ?? (type === "checkbox" ? Boolean(initial) : initial ?? ""),
   ])));
@@ -140,8 +146,8 @@ function Editor({ section, record, account, close, saved }) {
     if (section === "fabric-purchases" && !data.purchase_date) delete data.purchase_date;
     if (section === "production-lots" && !data.sewing_operator) data.sewing_operator = null;
     try {
-      if (record) await api.patch(`/${section}/${record.id}/`, data);
-      else await api.post(`/${section}/`, data);
+      if (record) await api.patch(`/${endpoint}/${record.id}/`, data);
+      else await api.post(`/${endpoint}/`, data);
       saved();
     } catch (error) {
       setError(apiError(error));
@@ -191,7 +197,7 @@ function Cell({ row, column: [key, , type] }) {
   if (type === "timestamp") return dateTime.format(new Date(value));
   if (type === "quantity") return `${value} ${row.unit || row.fabric_unit}`;
   if (key === "role" || key === "actor_role") return roles[value];
-  if (key === "section") return sections[value]?.title || value;
+  if (key === "section") return value === "payroll" ? "Employee Management" : sections[value]?.title || value;
   if (key === "is_active") return <span className={value ? "ma-active" : "ma-inactive"}>{value ? "Active" : "Inactive"}</span>;
   if (typeof value === "boolean") return value ? "Yes" : "No";
   if (key === "code" || key === "product_code") return <code>{value}</code>;
@@ -200,12 +206,13 @@ function Cell({ row, column: [key, , type] }) {
 
 function Register({ section, account }) {
   const config = sections[section];
+  const endpoint = config.endpoint || section;
   const [draft, setDraft] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [version, setVersion] = useState(0);
   const [editor, setEditor] = useState(null);
-  const { rows, count, loading, error } = useRecords(section, page, search, undefined, version);
+  const { rows, count, loading, error } = useRecords(endpoint, page, search, undefined, version);
   const lastPage = Math.max(1, Math.ceil(count / 20));
   return <>
     <header className="ma-page-heading"><h1>{account.role === "marketing" && section === "accounts" ? "Moderators" : config.title}</h1>
@@ -253,13 +260,14 @@ function Overview({ account, items }) {
         .then(({ data }) => setSummary(data))
         .catch((error) => { if (!controller.signal.aborted) setSummaryError(apiError(error)); });
     }
-    items.filter((key) => key !== "audit").forEach((key) => {
-      api.get(`/${key}/`, { params: { page_size: 1 }, signal: controller.signal })
+    items.filter((key) => key !== "audit" && !(account.role === "admin" && key === "employees")).forEach((key) => {
+      const endpoint = sections[key].endpoint || key;
+      api.get(`/${endpoint}/`, { params: { page_size: 1 }, signal: controller.signal })
         .then(({ data }) => setCounts((current) => ({ ...current, [key]: data.count })))
         .catch(() => {});
     });
     return () => controller.abort();
-  }, [items, canViewProduction]);
+  }, [items, canViewProduction, account.role]);
   return <>
     <header className="ma-page-heading"><div><h1>Overview</h1><p>Welcome, {account.display_name}.</p></div></header>
     {summaryError && <p className="ma-empty ma-error" role="alert">{summaryError}</p>}
@@ -273,7 +281,7 @@ function Overview({ account, items }) {
     </div>}
     <div className="ma-cards">{items.map((key) => <NavLink key={key} to={key} className="ma-card">
       <span className="ma-card-icon"><Icon name={sections[key].icon} /></span>
-      <strong>{account.role === "marketing" && key === "accounts" ? "Moderators" : sections[key].title}</strong>
+      <strong>{account.role === "marketing" && key === "accounts" ? "Moderators" : account.role === "admin" && key === "employees" ? "Employee Management" : sections[key].title}</strong>
       {counts[key] !== undefined && <span>{counts[key]} {counts[key] === 1 ? "record" : "records"}</span>}
     </NavLink>)}</div>
     {!items.length && <p className="ma-panel ma-empty">Your {account.role_label.toLowerCase()} account is active. Workspace tools will appear here when assigned to your role.</p>}
@@ -334,7 +342,7 @@ export default function MainAdmin({ role = "admin" }) {
         {groups.map((group) => <div className="ma-nav-group" key={group}>
           <p>{group}</p>
           {items.filter((key) => sections[key].group === group).map((key) => <NavLink key={key} to={`${portalPaths[role]}/${key}`}>
-            <Icon name={sections[key].icon} />{account.role === "marketing" && key === "accounts" ? "Moderators" : sections[key].title}
+            <Icon name={sections[key].icon} />{account.role === "marketing" && key === "accounts" ? "Moderators" : role === "admin" && key === "employees" ? "Employee Management" : sections[key].title}
           </NavLink>)}
         </div>)}
         {role === "admin" && <div className="ma-nav-group">
@@ -349,13 +357,18 @@ export default function MainAdmin({ role = "admin" }) {
     <div className="ma-body">
       <div className="ma-topbar">
         <div><strong>{account.display_name}</strong><span>{account.role_label}</span></div>
+        {role === "admin" && <ThemeSelect />}
         <button className="ma-secondary" onClick={signOut}><Icon name="logout" />Sign out</button>
       </div>
       <main className="ma-content">
         {sessionError && <p className="ma-error" role="alert">{sessionError}</p>}
         <Routes>
           <Route index element={<Overview account={account} items={items} />} />
-          {items.map((key) => <Route key={key} path={key} element={<Register key={key} section={key} account={account} />} />)}
+          {items.map((key) => <Route key={key} path={key} element={
+            role === "admin" && key === "employees"
+              ? <div className="ma-payroll admin-shell"><div className="app-content"><EmployeeManagement employeeApi={payrollApi} showAttribution /></div></div>
+              : <Register key={key} section={key} account={account} />
+          } />)}
           <Route path="*" element={<Navigate replace to={portalPaths[role]} />} />
         </Routes>
       </main>

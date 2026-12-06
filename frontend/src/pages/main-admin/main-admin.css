@@ -11,9 +11,9 @@
   font-family: "DM Sans", system-ui, sans-serif;
   font-size: 14px;
 }
-.ma-root h1, .ma-root h2, .ma-root p { margin: 0; }
-.ma-root h1 { font-size: clamp(1.8rem, 4vw, 2.5rem); line-height: 1.12; letter-spacing: -.035em; font-weight: 700; }
-.ma-root h2 { font-size: 1.35rem; font-weight: 700; }
+.ma-root h1:not(.ma-payroll *), .ma-root h2:not(.ma-payroll *), .ma-root p:not(.ma-payroll *) { margin: 0; }
+.ma-root h1:not(.ma-payroll *) { font-size: clamp(1.8rem, 4vw, 2.5rem); line-height: 1.12; letter-spacing: -.035em; font-weight: 700; }
+.ma-root h2:not(.ma-payroll *) { font-size: 1.35rem; font-weight: 700; }
 .ma-root :focus-visible { outline: 2px solid #a36628; outline-offset: 3px; }
 .ma-root svg { width: 19px; height: 19px; flex: none; }
 .ma-shell { display: grid; grid-template-columns: 244px minmax(0, 1fr); }
@@ -47,14 +47,14 @@
 .ma-root button:disabled { opacity: .55; cursor: default; }
 .ma-search { padding: 15px; display: flex; align-items: center; gap: 10px; }
 .ma-search input { flex: 1; min-width: 0; }
-.ma-root input:not([type="checkbox"]), .ma-root select, .ma-root textarea {
+.ma-form input:not([type="checkbox"]), .ma-form select, .ma-form textarea, .ma-search input {
   padding: 9px 11px; color: var(--ma-ink); background: #fff; border-radius: 8px; border: 1px solid #c8d6cd; font: inherit;
 }
 .ma-table-wrap { overflow-x: auto; }
-.ma-root table { width: 100%; border-collapse: collapse; text-align: left; }
-.ma-root th, .ma-root td { padding: 12px 15px; white-space: nowrap; border-top: 1px solid var(--ma-line); }
-.ma-root th { color: #43544b; background: #f6f9f7; font-size: .79rem; }
-.ma-root td { max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
+.ma-table-wrap table { width: 100%; border-collapse: collapse; text-align: left; }
+.ma-table-wrap th, .ma-table-wrap td { padding: 12px 15px; white-space: nowrap; border-top: 1px solid var(--ma-line); }
+.ma-table-wrap th { color: #43544b; background: #f6f9f7; font-size: .79rem; }
+.ma-table-wrap td { max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
 .ma-root code { color: #194a38; font-size: .83rem; font-weight: 700; }
 .ma-pagination { justify-content: flex-end; padding: 12px 15px; border-top: 1px solid var(--ma-line); }
 .ma-pagination span:first-child { margin-right: auto; }
@@ -90,3 +90,6 @@
   .ma-sidebar nav a { padding: 7px 8px; }
   .ma-content { padding-top: 23px; }
 }
+
+.ma-payroll { color: var(--text); color-scheme: normal; }
+.ma-payroll .app-content { padding: 0; }
