@@ -8,6 +8,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import DecimalField, F, Q, Sum, Value
 from django.db.models.functions import Coalesce
 from django.utils import timezone
+from django.utils.crypto import constant_time_compare, salted_hmac
 from rest_framework import filters, permissions, serializers, status, viewsets
 from rest_framework.authentication import BaseAuthentication, get_authorization_header
 from rest_framework.exceptions import AuthenticationFailed, PermissionDenied
@@ -15,6 +16,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from apps.accounts.models import User
 from .models import Account, AuditEntry, Employee, FabricPurchase, PortalSession, Product, ProductionLot, SewingOperator
 from .serializers import (
     AccountSerializer, AuditSerializer, EmployeeSerializer, FabricPurchaseSerializer,
@@ -35,6 +37,21 @@ def account_details(account):
     }
 
 
+def password_stamp(user):
+    return salted_hmac("main-admin-legacy-session", user.password, algorithm="sha256").hexdigest()
+
+
+def start_session(account, stamp=""):
+    token = token_urlsafe(32)
+    now = timezone.now()
+    PortalSession.objects.filter(account=account, expires_at__lte=now).delete()
+    PortalSession.objects.create(
+        account=account, digest=digest(token.encode()), expires_at=now + timedelta(hours=8),
+        legacy_password_stamp=stamp,
+    )
+    return Response({"token": token, "account": account_details(account)}, headers={"Cache-Control": "no-store"})
+
+
 class PortalAuthentication(BaseAuthentication):
     def authenticate_header(self, request):
         return "Bearer"
@@ -50,6 +67,10 @@ class PortalAuthentication(BaseAuthentication):
         ).first()
         if not session or (session.account.manager and not session.account.manager.is_active):
             raise AuthenticationFailed("Your session has ended. Sign in again.")
+        if session.legacy_password_stamp:
+            user = User.objects.filter(pk=session.account.legacy_admin_id, is_active=True, role=User.Role.ADMIN).first()
+            if user is None or not constant_time_compare(session.legacy_password_stamp, password_stamp(user)):
+                raise AuthenticationFailed("Your session has ended. Sign in again.")
         return session.account, session
 
 
@@ -66,19 +87,51 @@ class Login(APIView):
     def post(self, request):
         credentials = serializers.Serializer(data=request.data)
         credentials.fields["username"] = serializers.CharField(max_length=150)
-        credentials.fields["password"] = serializers.CharField(max_length=128, trim_whitespace=False)
+        credentials.fields["password"] = serializers.CharField(max_length=1024, trim_whitespace=False)
+        credentials.fields["role"] = serializers.ChoiceField(choices=Account.Role.choices, required=False)
         credentials.is_valid(raise_exception=True)
-        account = Account.objects.select_for_update().filter(
-            username=credentials.validated_data["username"].lower(),
-        ).first()
-        valid = check_password(credentials.validated_data["password"], account.password if account else DUMMY_PASSWORD)
-        if not account or not valid or not account.is_active or (account.manager and not account.manager.is_active):
+        data = credentials.validated_data
+        username = data["username"]
+        expected_role = data.get("role")
+        if expected_role == Account.Role.ADMIN:
+            legacy = User.objects.select_for_update().filter(username=username, role=User.Role.ADMIN).first()
+            if legacy is not None:
+                if not legacy.check_password(data["password"]) or not legacy.is_active:
+                    raise AuthenticationFailed("Invalid username or password.")
+                return legacy_admin_session(legacy)
+        account = Account.objects.select_for_update().filter(username=username.lower()).first()
+        valid = check_password(data["password"], account.password if account else DUMMY_PASSWORD)
+        if (
+            not account or not valid or not account.is_active
+            or (expected_role and account.role != expected_role)
+            or (account.manager and not account.manager.is_active)
+        ):
             raise AuthenticationFailed("Invalid username or password.")
-        token = token_urlsafe(32)
-        now = timezone.now()
-        PortalSession.objects.filter(account=account, expires_at__lte=now).delete()
-        PortalSession.objects.create(account=account, digest=digest(token.encode()), expires_at=now + timedelta(hours=8))
-        return Response({"token": token, "account": account_details(account)}, headers={"Cache-Control": "no-store"})
+        return start_session(account)
+
+
+def legacy_admin_session(user):
+    account = Account.objects.filter(legacy_admin_id=user.pk).first()
+    name = (user.get_full_name() or user.username)[:150]
+    if account is None:
+        username = user.username.lower()
+        while Account.objects.filter(username=username).exists():
+            username = f"legacy-admin-{token_urlsafe(12).lower()}"
+        account = Account.objects.create(
+            legacy_admin_id=user.pk, role=Account.Role.ADMIN, username=username,
+            display_name=name, password=make_password(None),
+        )
+        account.created_by = account
+        account.updated_by = account
+        account.save(update_fields=["created_by", "updated_by"])
+        AuditEntry.objects.create(
+            actor=account, actor_name=name, actor_role=account.role, action="created",
+            section="accounts", record_id=account.pk, record_label=user.username,
+        )
+    if account.display_name != name:
+        account.display_name = name
+        account.save(update_fields=["display_name", "updated_at"])
+    return start_session(account, password_stamp(user))
 
 
 class SessionView(APIView):

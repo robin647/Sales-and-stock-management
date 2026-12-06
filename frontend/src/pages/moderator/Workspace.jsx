@@ -4,6 +4,7 @@ import { useAuth } from "../../context/AuthContext";
 import { useTheme } from "../../context/ThemeContext";
 import ThemeSelect from "../../components/ThemeSelect";
 import { errorMessage } from "../../utils/apiError";
+import { portalPaths, signInToPortal } from "../main-admin/portal";
 import { Catalog, ProductDetail, ProductTable } from "./Catalog";
 import { Downloads, Manage } from "./Manage";
 import FacebookOrders from "./FacebookOrders";
@@ -40,6 +41,18 @@ function StaffLogin({ allowed }) {
       await loginModerator(form.get("username"), form.get("password"));
       navigate(returnPath(location), { replace: true });
     } catch (error) {
+      if ([400, 401].includes(error.response?.status)) {
+        try {
+          await signInToPortal("moderator", {
+            username: form.get("username"), password: form.get("password"),
+          });
+          navigate(portalPaths.moderator, { replace: true });
+          return;
+        } catch (staffError) {
+          setFailure(errorMessage(staffError));
+          return;
+        }
+      }
       setFailure(errorMessage(error));
     } finally {
       setBusy(false);

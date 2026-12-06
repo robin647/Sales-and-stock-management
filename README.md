@@ -9,16 +9,18 @@ Mahadi Zone-1, Mahadi Zone-2, Mahadi Zone-3, Mahadi Zone-4, and Mahir Sherwani.
 ## Main admin workspace
 
 Open `/admin` on the storefront domain, or `http://localhost:5173/admin` in local
-development. This workspace uses the `main_admin_*` tables and its own staff
-credentials. Apply the migration and create the first main admin from the project root:
+development. Sign in with your existing admin username and password. The new
+workspace records activity in the `main_admin_*` tables. Apply its migrations
+from the project root:
 
 ```powershell
 .\.venv\Scripts\python.exe backend\manage.py migrate main_admin
-.\.venv\Scripts\python.exe backend\manage.py setup_main_admin admin
 ```
 
-The setup command prompts for the password. Run it again with the same username
-to reset the main admin's password and sign out its existing sessions.
+Production managers use `/production-manager` and digital marketing managers use
+`/digital-marketing-manager`. Existing showroom and moderator logins still open
+their workspaces at `/showroom` and `/moderator`. Those sign-in forms also accept
+staff accounts created in the new workspace and open their new staff area.
 
 - In **Staff accounts**, create production, digital marketing and showroom manager
   logins. Assign each moderator to a digital marketing manager. Marketing managers

@@ -57,7 +57,7 @@ export default function App() {
   const { isAdmin } = useAuth();
   const { pathname } = useLocation();
   const moderatorPage = /^\/moderator(?:\/|$)/i.test(pathname);
-  const mainAdminPage = /^\/admin(?:\/|$)/i.test(pathname);
+  const mainAdminPage = /^\/(?:admin|production-manager|digital-marketing-manager|showroom\/staff|moderator\/staff)(?:\/|$)/i.test(pathname);
   const standalonePage = /^\/(?:login|signup|verify-email|checkout|my-orders|account\/(?:profile|change-password)|support|pages\/[^/]+|easy\/admin\/login|showroom\/login|moderator(?:\/login)?)\/?$/i.test(pathname);
 
   useEffect(() => {
@@ -86,7 +86,11 @@ export default function App() {
       <Route path="/account/change-password" element={<CustomerAccountSettings changePassword />} />
       <Route path="/support" element={<CustomerSupport />} />
       <Route path="/pages/:slug" element={<StorePage />} />
-      <Route path="/admin/*" element={<MainAdmin />} />
+      <Route path="/admin/*" element={<MainAdmin key="admin" />} />
+      <Route path="/production-manager/*" element={<MainAdmin key="production" role="production" />} />
+      <Route path="/digital-marketing-manager/*" element={<MainAdmin key="marketing" role="marketing" />} />
+      <Route path="/showroom/staff/*" element={<MainAdmin key="showroom" role="showroom" />} />
+      <Route path="/moderator/staff/*" element={<MainAdmin key="moderator" role="moderator" />} />
       <Route path="/easy/admin/login" element={<Login portal="admin" />} />
       <Route path="/easy/admin" element={<Navigate to="/easy/admin/dashboard" replace />} />
       <Route path="/easy/admin/moderator-management/*" element={<ProtectedRoute requireAdmin><Layout><ModeratorWorkspace admin /></Layout></ProtectedRoute>} />

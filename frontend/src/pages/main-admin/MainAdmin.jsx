@@ -1,27 +1,8 @@
-﻿import axios from "axios";
 import { useEffect, useState } from "react";
-import { NavLink, Navigate, Route, Routes, useNavigate } from "react-router-dom";
-import { API_URL } from "../../api/axios";
+import { Link, NavLink, Navigate, Route, Routes, useNavigate } from "react-router-dom";
+import { clearPortalSession, portalApi as api, portalPaths, portalToken, signInToPortal } from "./portal";
 import { access, roles, sections } from "./sections";
 import "./main-admin.css";
-
-const sessionKey = "mahir_main_admin_session";
-const api = axios.create({ baseURL: `${API_URL}/main-admin` });
-api.interceptors.request.use((config) => {
-  const token = sessionStorage.getItem(sessionKey);
-  if (token && config.url !== "/login/") config.headers.Authorization = `Bearer ${token}`;
-  return config;
-});
-api.interceptors.response.use(undefined, (error) => {
-  if (error.response?.status === 401 && error.config?.url !== "/login/") {
-    const token = sessionStorage.getItem(sessionKey);
-    if (token && error.config?.headers?.Authorization === `Bearer ${token}`) {
-      sessionStorage.removeItem(sessionKey);
-      window.dispatchEvent(new Event("main-admin-session-ended"));
-    }
-  }
-  return Promise.reject(error);
-});
 
 const money = new Intl.NumberFormat("en-BD", { style: "currency", currency: "BDT" });
 const dateTime = new Intl.DateTimeFormat("en-BD", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Dhaka" });
@@ -63,7 +44,7 @@ function useRecords(section, page, search, lookup, version) {
   return state;
 }
 
-function SignIn({ onSignIn }) {
+function SignIn({ onSignIn, role }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const navigate = useNavigate();
@@ -72,10 +53,9 @@ function SignIn({ onSignIn }) {
     setBusy(true);
     setError("");
     try {
-      const { data } = await api.post("/login/", Object.fromEntries(new FormData(event.currentTarget)));
-      sessionStorage.setItem(sessionKey, data.token);
-      onSignIn(data.account);
-      navigate("/admin", { replace: true });
+      const account = await signInToPortal(role, Object.fromEntries(new FormData(event.currentTarget)));
+      onSignIn(account);
+      navigate(portalPaths[role], { replace: true });
     } catch (error) {
       setError(apiError(error));
     } finally {
@@ -86,7 +66,8 @@ function SignIn({ onSignIn }) {
     <section className="ma-login-brand"><Brand /><div><h1>Showroom<br />operations</h1><p>Staff accounts, fabric purchasing and production tracking.</p></div></section>
     <section className="ma-login-form">
       <form onSubmit={submit} className="ma-form">
-        <h2>Staff sign in</h2>
+        <h2>{roles[role]} sign in</h2>
+        {role === "admin" && <p>Use your existing admin username and password.</p>}
         <label>Username<input name="username" autoComplete="username" required /></label>
         <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
         {error && <p className="ma-error" role="alert">{error}</p>}
@@ -299,16 +280,18 @@ function Overview({ account, items }) {
   </>;
 }
 
-export default function MainAdmin() {
+export default function MainAdmin({ role = "admin" }) {
   const [account, setAccount] = useState(null);
-  const [loading, setLoading] = useState(Boolean(sessionStorage.getItem(sessionKey)));
+  const [loading, setLoading] = useState(Boolean(portalToken(role)));
   const [sessionError, setSessionError] = useState("");
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
-    const ended = () => { setAccount(null); setSessionError(""); };
+    const ended = (event) => {
+      if (event.detail === role) { setAccount(null); setSessionError(""); }
+    };
     window.addEventListener("main-admin-session-ended", ended);
-    if (sessionStorage.getItem(sessionKey)) {
+    if (portalToken(role)) {
       api.get("/session/", { signal: controller.signal })
         .then(({ data }) => setAccount(data))
         .catch((error) => {
@@ -320,7 +303,7 @@ export default function MainAdmin() {
       controller.abort();
       window.removeEventListener("main-admin-session-ended", ended);
     };
-  }, [attempt]);
+  }, [attempt, role]);
   async function signOut() {
     try {
       await api.delete("/session/");
@@ -330,7 +313,7 @@ export default function MainAdmin() {
         return;
       }
     }
-    sessionStorage.removeItem(sessionKey);
+    clearPortalSession(role);
     setAccount(null);
     setSessionError("");
   }
@@ -339,7 +322,7 @@ export default function MainAdmin() {
   if (!account && sessionError) return <main className="ma-root ma-empty"><p role="alert">{sessionError}</p>
     <button className="ma-secondary" onClick={() => { setSessionError(""); setLoading(true); setAttempt(attempt + 1); }}>Retry</button>
   </main>;
-  if (!account) return <div className="ma-root"><SignIn onSignIn={setAccount} /></div>;
+  if (!account) return <div className="ma-root"><SignIn role={role} onSignIn={setAccount} /></div>;
 
   const items = access[account.role] || [];
   const groups = [...new Set(items.map((key) => sections[key].group))];
@@ -347,13 +330,20 @@ export default function MainAdmin() {
     <aside className="ma-sidebar">
       <Brand />
       <nav aria-label="Main admin sections">
-        <NavLink end to="/admin"><Icon name="grid" /> Overview</NavLink>
+        <NavLink end to={portalPaths[role]}><Icon name="grid" /> Overview</NavLink>
         {groups.map((group) => <div className="ma-nav-group" key={group}>
           <p>{group}</p>
-          {items.filter((key) => sections[key].group === group).map((key) => <NavLink key={key} to={`/admin/${key}`}>
+          {items.filter((key) => sections[key].group === group).map((key) => <NavLink key={key} to={`${portalPaths[role]}/${key}`}>
             <Icon name={sections[key].icon} />{account.role === "marketing" && key === "accounts" ? "Moderators" : sections[key].title}
           </NavLink>)}
         </div>)}
+        {role === "admin" && <div className="ma-nav-group">
+          <p>Staff portals</p>
+          <Link to={portalPaths.production}>Production manager</Link>
+          <Link to={portalPaths.marketing}>Digital marketing manager</Link>
+          <Link to="/showroom">Showroom</Link>
+          <Link to="/moderator">Moderator</Link>
+        </div>}
       </nav>
     </aside>
     <div className="ma-body">
@@ -366,7 +356,7 @@ export default function MainAdmin() {
         <Routes>
           <Route index element={<Overview account={account} items={items} />} />
           {items.map((key) => <Route key={key} path={key} element={<Register key={key} section={key} account={account} />} />)}
-          <Route path="*" element={<Navigate replace to="/admin" />} />
+          <Route path="*" element={<Navigate replace to={portalPaths[role]} />} />
         </Routes>
       </main>
     </div>

@@ -28,6 +28,7 @@ class Account(models.Model):
     password = models.CharField(max_length=128)
     is_active = models.BooleanField(default=True)
     manager = models.ForeignKey("self", null=True, blank=True, on_delete=models.PROTECT)
+    legacy_admin_id = models.PositiveBigIntegerField(null=True, blank=True, unique=True)
     created_by = models.ForeignKey("self", null=True, on_delete=models.PROTECT, related_name="+")
     updated_by = models.ForeignKey("self", null=True, on_delete=models.PROTECT, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)
@@ -35,7 +36,10 @@ class Account(models.Model):
 
     class Meta:
         constraints = [
-            models.UniqueConstraint(fields=["role"], condition=models.Q(role="admin"), name="main_admin_single_admin"),
+            models.UniqueConstraint(
+                fields=["role"], condition=models.Q(role="admin", legacy_admin_id__isnull=True),
+                name="main_admin_single_admin",
+            ),
         ]
 
     @property
@@ -47,6 +51,7 @@ class PortalSession(models.Model):
     digest = models.CharField(max_length=64, unique=True)
     account = models.ForeignKey(Account, on_delete=models.CASCADE)
     expires_at = models.DateTimeField(db_index=True)
+    legacy_password_stamp = models.CharField(max_length=64, blank=True)
 
 
 class Record(models.Model):

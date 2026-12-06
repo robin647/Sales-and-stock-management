@@ -5,6 +5,7 @@ import { SiteFooter } from "../components/SiteFooter";
 import { errorMessage } from "../utils/apiError";
 import { authApi } from "../api/endpoints";
 import EmailVerificationForm from "../components/EmailVerificationForm";
+import { portalPaths, signInToPortal } from "./main-admin/portal";
 import "./storefront.css";
 
 const copy = {
@@ -59,7 +60,19 @@ export default function Login({ portal = "customer" }) {
     try {
       const user = portal === "customer" ? await loginCustomer(username, password) : portal === "showroom" ? await loginShowroom(username, password) : await login(username, password);
       finishLogin(user);
-    } catch (err) { setError(errorMessage(err)); } finally { setBusy(false); }
+    } catch (err) {
+      if (portal === "showroom" && [400, 401].includes(err.response?.status)) {
+        try {
+          await signInToPortal("showroom", { username, password });
+          navigate(portalPaths.showroom, { replace: true });
+          return;
+        } catch (staffError) {
+          setError(errorMessage(staffError));
+          return;
+        }
+      }
+      setError(errorMessage(err));
+    } finally { setBusy(false); }
   }
   const mode = copy[portal];
   return <div className={'login-page flex min-h-screen flex-col items-center justify-center px-4 py-10 ' + (portal === "customer" ? "customer-login" : portal === "admin" ? "admin-login" : "")}>

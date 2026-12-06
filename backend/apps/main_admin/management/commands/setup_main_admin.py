@@ -22,7 +22,7 @@ class Command(BaseCommand):
         name = options["name"].strip()
         if not username or len(username) > 150 or not name or len(name) > 150:
             raise CommandError("Enter a username and display name of 1 to 150 characters.")
-        account = Account.objects.select_for_update().filter(role=Account.Role.ADMIN).first()
+        account = Account.objects.select_for_update().filter(role=Account.Role.ADMIN, legacy_admin_id__isnull=True).first()
         if account and account.username != username:
             raise CommandError("A main admin exists. Use its username to reset its password.")
         if not account and Account.objects.filter(username=username).exists():

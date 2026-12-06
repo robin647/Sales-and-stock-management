@@ -112,6 +112,33 @@ class MainAdminTests(APITestCase):
         )
         self.assertEqual(response.status_code, 401)
 
+    def test_existing_admin_credentials_open_main_workspace(self):
+        from django.contrib.auth import get_user_model
+
+        legacy = get_user_model().objects.create_user(
+            username="ExistingAdmin", password=self.password, role="admin", first_name="Existing",
+        )
+        url = "/api/main-admin/login/"
+        response = self.client.post(
+            url, {"username": legacy.username, "password": self.password, "role": "admin"}, format="json",
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        token = response.data["token"]
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
+        self.assertEqual(self.client.get("/api/main-admin/accounts/").status_code, 200)
+        product = self.save("products", {"name": "Classic Sherwani"})
+        self.assertEqual(product["created_by"], "Existing (Main admin)")
+        legacy.set_password(token_urlsafe(24))
+        legacy.save(update_fields=["password"])
+        self.assertEqual(self.client.get("/api/main-admin/session/").status_code, 401)
+
+    def test_portal_login_requires_matching_role(self):
+        response = self.client.post(
+            "/api/main-admin/login/",
+            {"username": self.production.username, "password": self.password, "role": "admin"}, format="json",
+        )
+        self.assertEqual(response.status_code, 401)
+
     def test_bootstrap_and_reset_revoke_sessions(self):
         self.admin.delete()
         for initial_setup in (True, False):
